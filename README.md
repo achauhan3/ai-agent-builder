@@ -21,7 +21,16 @@ A personal productivity & research AI agent **built from scratch in Python**, po
 - **Workspace Drawer UI** (`web/`): Switch engines, browse/switch SQLite sessions, manage notes, upload RAG documents, and inspect trace timelines directly in the browser.
 - **Interactive HTML Learning Portal** (`docs/`): 11-chapter capstone textbook served at `/learn/` with SVG architecture diagrams, annotated code walkthroughs, copy buttons, light/dark toggle, persistent checklists, and 33 interactive quiz checks.
 
-## Quick Start (Python `venv`)
+## Quick Start (One-Click or Manual)
+
+### One-Click Start
+- **macOS:** Double-click `start.command` (or run `./start.sh` in Terminal)
+- **Linux:** Run `./start.sh`
+- **Windows:** Double-click `start.bat`
+
+The launcher automatically creates `.venv`, installs dependencies on first run, copies `.env.example` → `.env`, checks if LM Studio is reachable, opens `http://127.0.0.1:8000/`, and starts the server. Set `NO_OPEN=1` if you don't want it to auto-open a browser tab.
+
+### Manual Setup (Python `venv`)
 
 ```bash
 # 1. Create and activate a virtual environment
