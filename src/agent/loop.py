@@ -102,10 +102,19 @@ class ResearchAgent:
                     max_tokens=self.settings.llm_max_tokens,
                 )
             except Exception as exc:
+                err_text = str(exc)
+                if "timed out" in err_text.lower() or "timeout" in type(exc).__name__.lower():
+                    msg = (
+                        f"LLM request timed out after {self.settings.llm_timeout_seconds:g}s. "
+                        "Increase LLM_TIMEOUT_SECONDS in .env or try a smaller/faster model "
+                        "in LM Studio."
+                    )
+                else:
+                    msg = f"LLM request failed: {exc}"
                 yield AgentEvent(
                     type="error",
                     step=step,
-                    data={"message": f"LLM request failed: {exc}", "error": str(exc)},
+                    data={"message": msg, "error": err_text},
                 )
                 yield AgentEvent(type="done", step=step, data={"status": "error"})
                 return

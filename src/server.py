@@ -38,6 +38,8 @@ provider = LLMProvider(
     base_url=settings.llm_base_url,
     api_key=settings.llm_api_key,
     default_model=settings.llm_model,
+    timeout=settings.llm_timeout_seconds,
+    max_retries=settings.llm_max_retries,
 )
 notes_store = NotesStore(settings.sqlite_db_path)
 trace_store = TraceStore(settings.sqlite_db_path)

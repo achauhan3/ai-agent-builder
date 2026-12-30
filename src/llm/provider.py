@@ -74,17 +74,24 @@ class LLMProvider:
         base_url: str,
         api_key: str = "lm-studio",
         default_model: str = "local-model",
-        timeout: float = 60.0,
+        timeout: float = 180.0,
+        max_retries: int = 1,
         client: Any | None = None,
     ) -> None:
         self.base_url = base_url
         self.api_key = api_key
         self.default_model = default_model
         self.timeout = timeout
+        self.max_retries = max_retries
         self.client: Any = (
             client
             if client is not None
-            else AsyncOpenAI(base_url=base_url, api_key=api_key, timeout=timeout)
+            else AsyncOpenAI(
+                base_url=base_url,
+                api_key=api_key,
+                timeout=timeout,
+                max_retries=max_retries,
+            )
         )
 
     async def chat(

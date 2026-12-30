@@ -9,7 +9,8 @@ All notable changes to `ai-agent-builder` are recorded here in reverse chronolog
 - Linked living context files from `README.md`.
 
 ### Fixed
-- `start.bat`: removed unescaped parentheses inside `if/else` `echo` statements (which caused `... was unexpected at this time.` in Windows `cmd.exe`), switched `where python` check inside `else` block to `if not errorlevel 1`, and fixed browser auto-open quoting (removed bash-style `\"` escapes).
+- `start.bat`: removed unescaped parentheses inside `if/else` `echo` statements (which caused `... was unexpected at this time.` in Windows `cmd.exe`), switched `where python` check inside `else` block to `if not errorlevel 1`, and fixed browser auto-open quoting (removed bash-style `\"` escapes) (`27eff88`).
+- Agent timeouts for local LM Studio runs: added configurable `LLM_TIMEOUT_SECONDS` (default `180s`, up from hardcoded `60s`) and `LLM_MAX_RETRIES` (default `1`) in `src/config.py`, `src/llm/provider.py`, `src/server.py`, and `.env.example`; bumped `TOOL_TIMEOUT_SECONDS` default from `15s` to `30s` (helps first-run embedding/model loads and slow web fetches); improved LLM timeout error hint in `src/agent/loop.py`.
 
 ## [0.2.1] — One-Click Launchers (`76afc61`)
 

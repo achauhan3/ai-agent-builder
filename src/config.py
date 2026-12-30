@@ -24,10 +24,12 @@ class Settings(BaseSettings):
     llm_base_url: str = "http://localhost:1234/v1"
     llm_api_key: str = "lm-studio"
     llm_model: str = "local-model"
+    llm_timeout_seconds: float = 180.0
+    llm_max_retries: int = 1
 
     # Agent loop & tool guardrails
     max_steps: int = 6
-    tool_timeout_seconds: float = 15.0
+    tool_timeout_seconds: float = 30.0
     max_fetch_chars: int = 8000
     max_search_results: int = 5
     llm_temperature: float = 0.2

@@ -30,7 +30,7 @@
 | **Framework Comparison (v2)** | **LangGraph** (`StateGraph`) + **PydanticAI** (`Agent`) | Side-by-side comparison behind one unified `AgentEngine` adapter |
 | **Observability & Evals (v2)** | SQLite `TraceStore` + rule-based `evaluator.py` + `evals/cli.py` | Measures latency, tokens, steps, tool usage, keyword hits, and citations |
 | **UI** | Vanilla HTML/CSS/JS + FastAPI SSE streaming | No Node/npm build step; live collapsible step-by-step trace cards & safe Markdown citations |
-| **Guardrails** | `max_steps=6`, `tool_timeout_seconds=15`, `max_fetch_chars=8000`, graceful fallback summary | Prevents infinite loops, hangs, and context overflow on smaller local models |
+| **Guardrails** | `llm_timeout_seconds=180`, `llm_max_retries=1`, `max_steps=6`, `tool_timeout_seconds=30`, `max_fetch_chars=8000`, graceful fallback summary | Prevents premature local-model timeouts, infinite loops, hangs, and context overflow |
 | **Documentation** | Multi-page static HTML portal in `docs/` | Works both offline from disk and at `/learn/`; 11 chapters, SVG diagrams, quizzes, `localStorage` progress |
 | **Local Setup** | Python `venv` + one-click launchers (`start.command`, `start.sh`, `start.bat`) | Simple local setup with no Docker required |
 

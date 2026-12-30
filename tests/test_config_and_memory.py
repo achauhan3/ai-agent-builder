@@ -14,6 +14,8 @@ class TestSettings:
             "LLM_BASE_URL",
             "LLM_API_KEY",
             "LLM_MODEL",
+            "LLM_TIMEOUT_SECONDS",
+            "LLM_MAX_RETRIES",
             "MAX_STEPS",
             "TOOL_TIMEOUT_SECONDS",
             "MAX_FETCH_CHARS",
@@ -31,8 +33,10 @@ class TestSettings:
         assert settings.llm_base_url == "http://localhost:1234/v1"
         assert settings.llm_api_key == "lm-studio"
         assert settings.llm_model == "local-model"
+        assert settings.llm_timeout_seconds == 180.0
+        assert settings.llm_max_retries == 1
         assert settings.max_steps == 6
-        assert settings.tool_timeout_seconds == 15.0
+        assert settings.tool_timeout_seconds == 30.0
         assert settings.max_fetch_chars == 8000
         assert settings.max_search_results == 5
         assert settings.llm_temperature == 0.2
