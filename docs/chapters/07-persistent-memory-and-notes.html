@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chapter 07: Persistent Memory &amp; Notes — AI Agent Builder</title>
+  <link rel="stylesheet" href="../assets/style.css" />
+</head>
+<body>
+  <header class="mobile-header">
+    <div class="mobile-header-left">
+      <button class="icon-btn" type="button" data-sidebar-toggle aria-label="Toggle navigation" aria-expanded="false">☰</button>
+      <a class="mobile-brand" href="../index.html">AI Agent Builder</a>
+    </div>
+    <button class="theme-toggle" type="button" data-theme-toggle aria-label="Switch theme">
+      <span class="theme-icon">☾</span>
+      <span class="theme-label">Dark</span>
+    </button>
+  </header>
+
+  <div class="sidebar-backdrop"></div>
+
+  <div class="layout">
+    <aside class="sidebar" aria-label="Course navigation">
+      <div class="sidebar-header">
+        <a class="brand" href="../index.html">
+          <span class="brand-icon">A</span>
+          <span>
+            AI Agent Builder
+            <span class="brand-sub">v1 + v2 Capstone Portal</span>
+          </span>
+        </a>
+      </div>
+
+      <div class="sidebar-progress">
+        <div class="progress-header">
+          <span>Course Progress</span>
+          <span class="progress-count" data-progress-count>0 / 11</span>
+        </div>
+        <div class="progress-track">
+          <div class="progress-fill" data-progress-fill></div>
+        </div>
+      </div>
+
+      <nav class="sidebar-nav">
+        <div class="nav-label">Start Here</div>
+        <a class="nav-link" href="../index.html">
+          <span class="nav-num">⌂</span>
+          <span class="nav-title">Overview &amp; Setup</span>
+        </a>
+
+        <div class="nav-label">v1 · Core Agent</div>
+        <a class="nav-link" href="01-foundations.html" data-chapter="01">
+          <span class="nav-num">01</span>
+          <span class="nav-title">Agent Foundations &amp; Config</span>
+        </a>
+        <a class="nav-link" href="02-llm-provider.html" data-chapter="02">
+          <span class="nav-num">02</span>
+          <span class="nav-title">Multi-Model LLM &amp; Memory</span>
+        </a>
+        <a class="nav-link" href="03-tools-and-schemas.html" data-chapter="03">
+          <span class="nav-num">03</span>
+          <span class="nav-title">Tools &amp; JSON Schemas</span>
+        </a>
+        <a class="nav-link" href="04-agent-loop-and-guardrails.html" data-chapter="04">
+          <span class="nav-num">04</span>
+          <span class="nav-title">Agent Loop &amp; Guardrails</span>
+        </a>
+        <a class="nav-link" href="05-web-ui-and-streaming.html" data-chapter="05">
+          <span class="nav-num">05</span>
+          <span class="nav-title">Web UI &amp; SSE Streaming</span>
+        </a>
+        <a class="nav-link" href="06-testing-and-next-steps.html" data-chapter="06">
+          <span class="nav-num">06</span>
+          <span class="nav-title">Testing &amp; Next Steps</span>
+        </a>
+
+        <div class="nav-label">v2 · Production Capstone</div>
+        <a class="nav-link active" href="07-persistent-memory-and-notes.html" data-chapter="07">
+          <span class="nav-num">07</span>
+          <span class="nav-title">Persistent Memory &amp; Notes</span>
+        </a>
+        <a class="nav-link" href="08-local-rag-chromadb.html" data-chapter="08">
+          <span class="nav-num">08</span>
+          <span class="nav-title">Local RAG &amp; ChromaDB</span>
+        </a>
+        <a class="nav-link" href="09-multi-agent-workflows.html" data-chapter="09">
+          <span class="nav-num">09</span>
+          <span class="nav-title">Multi-Agent Workflows</span>
+        </a>
+        <a class="nav-link" href="10-tracing-and-evals.html" data-chapter="10">
+          <span class="nav-num">10</span>
+          <span class="nav-title">Tracing &amp; Automated Evals</span>
+        </a>
+        <a class="nav-link" href="11-framework-comparison.html" data-chapter="11">
+          <span class="nav-num">11</span>
+          <span class="nav-title">Framework Comparison</span>
+        </a>
+      </nav>
+
+      <div class="sidebar-footer">
+        <a class="sidebar-chat-link" href="/">← Chat UI</a>
+        <button class="theme-toggle" type="button" data-theme-toggle aria-label="Switch theme">
+          <span class="theme-icon">☾</span>
+          <span class="theme-label">Dark</span>
+        </button>
+      </div>
+    </aside>
+
+    <main class="main">
+      <div class="content">
+        <div class="breadcrumb">
+          <a href="../index.html">Portal</a>
+          <span>/</span>
+          <span>Chapter 07</span>
+        </div>
+
+        <span class="chapter-badge">Chapter 07 · v2 Memory &amp; State</span>
+        <h1>Persistent SQLite Memory &amp; Structured Notes</h1>
+        <p class="lead">
+          In v1, restarting <code>uvicorn</code> wiped every conversation because <code>InMemoryConversation</code> lived in RAM. In v2, we plug in <code>SQLiteMemory(BaseMemory)</code> for durable multi-session history and pair it with a structured <code>NotesStore</code> so your research agent can remember key facts across sessions.
+        </p>
+
+        <div class="meta-pills">
+          <span class="meta-pill">⏱ ~15 min read</span>
+          <span class="meta-pill">📁 <code>src/memory/</code></span>
+          <span class="meta-pill">🗄 Built-in <code>sqlite3</code></span>
+        </div>
+
+        <h2>Why Two Kinds of Memory?</h2>
+        <p>
+          Production agents rarely store everything in a single flat chat log. Separating <strong>episodic conversation history</strong> from <strong>structured long-term notes</strong> keeps context windows lean and retrieval accurate:
+        </p>
+        <ul>
+          <li><strong>Conversation Memory (<code>SQLiteMemory</code>):</strong> Chronological messages scoped to a <code>session_id</code>. Ideal for follow-up questions within a chat thread, trimmed by a sliding window so old turns don't blow up the prompt.</li>
+          <li><strong>Structured Notes (<code>NotesStore</code>):</strong> Curated facts, citations, and takeaways written explicitly by the agent via tools (<code>save_note</code>, <code>search_notes</code>, <code>list_notes</code>). Persists across <em>all</em> sessions.</li>
+        </ul>
+
+        <div class="diagram-card">
+          <svg viewBox="0 0 760 270" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="SQLite schema diagram showing sessions, messages, and notes tables">
+            <defs>
+              <marker id="fk-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#4f46e5"/>
+              </marker>
+            </defs>
+
+            <!-- sessions table -->
+            <rect x="24" y="34" width="205" height="164" rx="8" fill="var(--surface-elevated)" stroke="var(--accent)" stroke-width="1.8"/>
+            <rect x="24" y="34" width="205" height="36" rx="8" fill="var(--accent-soft)"/>
+            <text x="126" y="57" text-anchor="middle" font-size="13" font-weight="700" fill="var(--accent)">sessions</text>
+            <line x1="24" y1="70" x2="229" y2="70" stroke="var(--accent-border)" stroke-width="1"/>
+            <text x="38" y="96" font-size="11.5" font-family="ui-monospace, monospace" font-weight="700" fill="var(--text)">PK  id TEXT</text>
+            <text x="38" y="122" font-size="11.5" font-family="ui-monospace, monospace" fill="var(--text-secondary)">    title TEXT</text>
+            <text x="38" y="148" font-size="11.5" font-family="ui-monospace, monospace" fill="var(--text-secondary)">    created_at REAL</text>
+            <text x="38" y="174" font-size="11.5" font-family="ui-monospace, monospace" fill="var(--text-secondary)">    updated_at REAL</text>
+
+            <!-- messages table -->
+            <rect x="278" y="24" width="220" height="212" rx="8" fill="var(--surface-elevated)" stroke="#059669" stroke-width="1.8"/>
+            <rect x="278" y="24" width="220" height="36" rx="8" fill="var(--success-soft)"/>
+            <text x="388" y="47" text-anchor="middle" font-size="13" font-weight="700" fill="#059669">messages</text>
+            <line x1="278" y1="60" x2="498" y2="60" stroke="var(--success-border)" stroke-width="1"/>
+            <text x="292" y="86" font-size="11.5" font-family="ui-monospace, monospace" font-weight="700" fill="var(--text)">PK  id INTEGER</text>
+            <text x="292" y="112" font-size="11.5" font-family="ui-monospace, monospace" font-weight="700" fill="var(--accent)">FK  session_id TEXT</text>
+            <text x="292" y="138" font-size="11.5" font-family="ui-monospace, monospace" fill="var(--text-secondary)">    role TEXT</text>
+            <text x="292" y="164" font-size="11.5" font-family="ui-monospace, monospace" fill="var(--text-secondary)">    content TEXT</text>
+            <text x="292" y="190" font-size="11.5" font-family="ui-monospace, monospace" fill="var(--text-secondary)">    extra_json TEXT</text>
+            <text x="292" y="216" font-size="11.5" font-family="ui-monospace, monospace" fill="var(--text-secondary)">    created_at REAL</text>
+
+            <!-- notes table -->
+            <rect x="536" y="34" width="200" height="190" rx="8" fill="var(--surface-elevated)" stroke="#7c3aed" stroke-width="1.8"/>
+            <rect x="536" y="34" width="200" height="36" rx="8" fill="var(--violet-soft)"/>
+            <text x="636" y="57" text-anchor="middle" font-size="13" font-weight="700" fill="#7c3aed">notes</text>
+            <line x1="536" y1="70" x2="736" y2="70" stroke="var(--violet-border)" stroke-width="1"/>
+            <text x="550" y="96" font-size="11.5" font-family="ui-monospace, monospace" font-weight="700" fill="var(--text)">PK  id INTEGER</text>
+            <text x="550" y="122" font-size="11.5" font-family="ui-monospace, monospace" fill="var(--text-secondary)">    title TEXT</text>
+            <text x="550" y="148" font-size="11.5" font-family="ui-monospace, monospace" fill="var(--text-secondary)">    content TEXT</text>
+            <text x="550" y="174" font-size="11.5" font-family="ui-monospace, monospace" fill="var(--text-secondary)">    tags TEXT (JSON)</text>
+            <text x="550" y="200" font-size="11.5" font-family="ui-monospace, monospace" fill="var(--text-secondary)">    created_at REAL</text>
+
+            <!-- FK line sessions.id -> messages.session_id -->
+            <line x1="229" y1="92" x2="276" y2="108" stroke="#4f46e5" stroke-width="2" marker-end="url(#fk-arrow)"/>
+            <text x="252" y="88" text-anchor="middle" font-size="10" font-weight="700" fill="var(--accent)">1 : N</text>
+
+            <!-- Independent badge on notes -->
+            <text x="636" y="246" text-anchor="middle" font-size="10.5" fill="var(--text-muted)">Cross-session knowledge store</text>
+          </svg>
+          <div class="diagram-caption">Figure 7.1 — SQLite schema separating per-session message history (<code>sessions</code> → <code>messages</code> with cascading deletes) from cross-session research <code>notes</code>.</div>
+        </div>
+
+        <h2>Drop-In Persistence: <code>SQLiteMemory(BaseMemory)</code></h2>
+        <p>
+          Because v1 defined the minimal <code>BaseMemory</code> abstract class in <code>src/memory/conversation.py</code> (<code>add_message</code>, <code>get_messages</code>, <code>clear</code>), swapping RAM for SQLite requires <strong>zero changes</strong> to <code>ResearchAgent</code>. Extra OpenAI-format fields such as <code>tool_calls</code> or <code>tool_call_id</code> are serialized into <code>extra_json</code> so tool-calling turns round-trip faithfully.
+        </p>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span class="code-filename">src/memory/sqlite_memory.py (annotated walkthrough) <span class="code-lang">python</span></span>
+          </div>
+          <pre><code><span class="kw">import</span> json, sqlite3, time
+<span class="kw">from</span> typing <span class="kw">import</span> Any
+<span class="kw">from</span> src.memory.conversation <span class="kw">import</span> <span class="type">BaseMemory</span>
+
+
+<span class="kw">class</span> <span class="type">SQLiteMemory</span>(<span class="type">BaseMemory</span>):
+    <span class="str">"""Session-scoped conversation memory backed by SQLite."""</span>
+
+    <span class="kw">def</span> <span class="fn">__init__</span>(<span class="kw">self</span>, db_path: <span class="type">str</span>, session_id: <span class="type">str</span>, max_messages: <span class="type">int</span> = <span class="num">40</span>) -> <span class="kw">None</span>:
+        <span class="kw">self</span>.db_path = db_path
+        <span class="kw">self</span>.session_id = session_id
+        <span class="kw">self</span>.max_messages = max_messages
+        <span class="kw">self</span>._init_schema()  <span class="cmt"># CREATE TABLE IF NOT EXISTS sessions / messages</span>
+
+    <span class="kw">def</span> <span class="fn">add_message</span>(<span class="kw">self</span>, role: <span class="type">str</span>, content: <span class="type">str</span> | <span class="kw">None</span>, **extra: Any) -> <span class="kw">None</span>:
+        now = time.time()
+        <span class="kw">with</span> sqlite3.connect(<span class="kw">self</span>.db_path) <span class="kw">as</span> conn:
+            conn.execute(
+                <span class="str">"INSERT OR IGNORE INTO sessions (id, title, created_at, updated_at) VALUES (?, ?, ?, ?)"</span>,
+                (<span class="kw">self</span>.session_id, <span class="str">"New Chat"</span>, now, now),
+            )
+            conn.execute(
+                <span class="str">"INSERT INTO messages (session_id, role, content, extra_json, created_at) VALUES (?, ?, ?, ?, ?)"</span>,
+                (<span class="kw">self</span>.session_id, role, content, json.dumps(extra) <span class="kw">if</span> extra <span class="kw">else</span> <span class="kw">None</span>, now),
+            )
+            conn.execute(<span class="str">"UPDATE sessions SET updated_at = ? WHERE id = ?"</span>, (now, <span class="kw">self</span>.session_id))
+
+    <span class="kw">def</span> <span class="fn">get_messages</span>(<span class="kw">self</span>) -> <span class="type">list</span>[<span class="type">dict</span>[<span class="type">str</span>, Any]]:
+        <span class="kw">with</span> sqlite3.connect(<span class="kw">self</span>.db_path) <span class="kw">as</span> conn:
+            rows = conn.execute(
+                <span class="str">"""SELECT role, content, extra_json FROM (
+                     SELECT id, role, content, extra_json FROM messages
+                     WHERE session_id = ? ORDER BY id DESC LIMIT ?
+                   ) ORDER BY id ASC"""</span>,
+                (<span class="kw">self</span>.session_id, <span class="kw">self</span>.max_messages),
+            ).fetchall()
+        messages = []
+        <span class="kw">for</span> role, content, extra_json <span class="kw">in</span> rows:
+            msg: <span class="type">dict</span>[<span class="type">str</span>, Any] = {<span class="str">"role"</span>: role, <span class="str">"content"</span>: content}
+            <span class="kw">if</span> extra_json:
+                msg.update(json.loads(extra_json))
+            messages.append(msg)
+        <span class="kw">return</span> messages</code></pre>
+        </div>
+
+        <div class="callout why-choice">
+          <div class="callout-title">Why Subquery <code>ORDER BY id DESC LIMIT ?</code> then <code>ORDER BY id ASC</code>?</div>
+          <p>
+            LLMs need messages in chronological order (oldest → newest), but a sliding window must keep the <em>most recent</em> <code>max_messages</code> rows. Ordering descending grabs the latest slice efficiently, and the outer ascending sort puts them back into conversation order for the API call.
+          </p>
+        </div>
+
+        <h2>Structured <code>NotesStore</code> &amp; Agent Note Tools</h2>
+        <p>
+          To let the agent save durable research findings (e.g., <em>"Remember that Qwen2.5-7B supports 32k context"</em>), we expose three tools registered on <code>ToolRegistry</code> backed by <code>NotesStore</code>:
+        </p>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Tool Name</th>
+                <th>Parameters</th>
+                <th>Purpose</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>save_note</code></td>
+                <td><code>title: str</code>, <code>content: str</code>, <code>tags: list[str] = []</code></td>
+                <td>Persists a structured note in SQLite and returns the created note ID.</td>
+              </tr>
+              <tr>
+                <td><code>search_notes</code></td>
+                <td><code>query: str</code></td>
+                <td>Case-insensitive SQL <code>LIKE</code> search across title, content, and tags.</td>
+              </tr>
+              <tr>
+                <td><code>list_notes</code></td>
+                <td><code>limit: int = 20</code></td>
+                <td>Lists recent saved notes so the agent can recall what it already knows.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span class="code-filename">src/tools/notes_tools.py (annotated pattern) <span class="code-lang">python</span></span>
+          </div>
+          <pre><code><span class="kw">def</span> <span class="fn">register_notes_tools</span>(registry: <span class="type">ToolRegistry</span>, store: <span class="type">NotesStore</span>) -> <span class="kw">None</span>:
+    <span class="dec">@registry.register()</span>
+    <span class="kw">def</span> <span class="fn">save_note</span>(title: <span class="type">str</span>, content: <span class="type">str</span>, tags: <span class="type">str</span> = <span class="str">""</span>) -> <span class="type">str</span>:
+        <span class="str">"""Save an important fact or research finding for future sessions."""</span>
+        tag_list = [t.strip() <span class="kw">for</span> t <span class="kw">in</span> tags.split(<span class="str">","</span>) <span class="kw">if</span> t.strip()]
+        note_id = store.add_note(title=title, content=content, tags=tag_list)
+        <span class="kw">return</span> f<span class="str">"Saved note #{note_id}: {title}"</span>
+
+    <span class="dec">@registry.register()</span>
+    <span class="kw">def</span> <span class="fn">search_notes</span>(query: <span class="type">str</span>) -> <span class="type">str</span>:
+        <span class="str">"""Search saved research notes by keyword."""</span>
+        matches = store.search(query)
+        <span class="kw">if not</span> matches:
+            <span class="kw">return</span> f<span class="str">"No notes matched '{query}'."</span>
+        <span class="kw">return</span> <span class="str">"\n\n"</span>.join(f<span class="str">"### [{n['id']}] {n['title']}\n{n['content']}"</span> <span class="kw">for</span> n <span class="kw">in</span> matches)
+
+    <span class="dec">@registry.register()</span>
+    <span class="kw">def</span> <span class="fn">list_notes</span>(limit: <span class="type">int</span> = <span class="num">10</span>) -> <span class="type">str</span>:
+        <span class="str">"""List the most recent saved notes."""</span>
+        notes = store.list_notes(limit=limit)
+        <span class="kw">return</span> <span class="str">"\n"</span>.join(f<span class="str">"- [{n['id']}] {n['title']}"</span> <span class="kw">for</span> n <span class="kw">in</span> notes) <span class="kw">or</span> <span class="str">"No notes saved yet."</span></code></pre>
+        </div>
+
+        <div class="callout mental-model">
+          <div class="callout-title">Mental Model: Zero-Dependency Persistence</div>
+          <p>
+            Python ships with <code>sqlite3</code> in the standard library. Using a single local file (e.g., <code>data/agent.db</code>) gives you ACID transactions, foreign keys, concurrent reads, and easy inspection with any SQLite viewer — with zero Docker containers or external databases required.
+          </p>
+        </div>
+
+        <section class="quiz-section" aria-label="Chapter 07 Quiz">
+          <div class="quiz-header">
+            <h2>Check Your Understanding</h2>
+            <span class="quiz-score">Score: 0 / 3</span>
+          </div>
+
+          <div class="quiz-card" data-quiz="ch07-q1" data-answer="b" data-explanation="Serializing tool_calls and tool_call_id into extra_json preserves the exact OpenAI chat message shape when reloading history from SQLite.">
+            <p class="quiz-question">1. Why does the <code>messages</code> table include an <code>extra_json</code> column alongside <code>role</code> and <code>content</code>?</p>
+            <div class="quiz-options">
+              <button class="quiz-option" type="button" data-option="a"><span class="quiz-option-key">a</span><span>To store CSS theme preferences for each message.</span></button>
+              <button class="quiz-option" type="button" data-option="b"><span class="quiz-option-key">b</span><span>To preserve OpenAI-format metadata like <code>tool_calls</code> and <code>tool_call_id</code> across restarts.</span></button>
+              <button class="quiz-option" type="button" data-option="c"><span class="quiz-option-key">c</span><span>Because SQLite cannot store strings longer than 255 characters in <code>content</code>.</span></button>
+            </div>
+            <div class="quiz-feedback"></div>
+          </div>
+
+          <div class="quiz-card" data-quiz="ch07-q2" data-answer="a" data-explanation="SQLiteMemory keeps chronological messages per session, whereas NotesStore saves curated facts across all sessions via agent tools.">
+            <p class="quiz-question">2. What is the key difference between <code>SQLiteMemory</code> and <code>NotesStore</code>?</p>
+            <div class="quiz-options">
+              <button class="quiz-option" type="button" data-option="a"><span class="quiz-option-key">a</span><span><code>SQLiteMemory</code> stores per-session chat turns; <code>NotesStore</code> stores curated cross-session facts written by tools.</span></button>
+              <button class="quiz-option" type="button" data-option="b"><span class="quiz-option-key">b</span><span><code>NotesStore</code> is stored in RAM while <code>SQLiteMemory</code> is stored in ChromaDB.</span></button>
+              <button class="quiz-option" type="button" data-option="c"><span class="quiz-option-key">c</span><span><code>NotesStore</code> can only be read by the FastAPI server, never by the agent.</span></button>
+            </div>
+            <div class="quiz-feedback"></div>
+          </div>
+
+          <div class="quiz-card" data-quiz="ch07-q3" data-answer="c" data-explanation="ORDER BY id DESC LIMIT ? grabs the most recent window, and the outer ORDER BY id ASC returns those messages in chronological order for the LLM.">
+            <p class="quiz-question">3. In <code>SQLiteMemory.get_messages()</code>, why wrap <code>ORDER BY id DESC LIMIT ?</code> inside an outer <code>ORDER BY id ASC</code>?</p>
+            <div class="quiz-options">
+              <button class="quiz-option" type="button" data-option="a"><span class="quiz-option-key">a</span><span>To randomize the prompt order on every turn.</span></button>
+              <button class="quiz-option" type="button" data-option="b"><span class="quiz-option-key">b</span><span>To delete the oldest messages automatically on every read.</span></button>
+              <button class="quiz-option" type="button" data-option="c"><span class="quiz-option-key">c</span><span>To select the most recent N messages and still feed them to the LLM in oldest-to-newest order.</span></button>
+            </div>
+            <div class="quiz-feedback"></div>
+          </div>
+        </section>
+
+        <div class="completion-bar">
+          <label class="completion-label">
+            <input type="checkbox" data-complete-chapter="07" />
+            <span>Mark Chapter 07 complete</span>
+          </label>
+          <span class="completion-hint">Next: add semantic search over your local PDFs and Markdown files.</span>
+        </div>
+
+        <nav class="chapter-nav" aria-label="Chapter pagination">
+          <a class="chapter-nav-card" href="06-testing-and-next-steps.html">
+            <span class="chapter-nav-dir">← Previous</span>
+            <span class="chapter-nav-title">Chapter 06: Testing &amp; Next Steps</span>
+          </a>
+          <a class="chapter-nav-card next" href="08-local-rag-chromadb.html">
+            <span class="chapter-nav-dir">Next →</span>
+            <span class="chapter-nav-title">Chapter 08: Local RAG &amp; ChromaDB</span>
+          </a>
+        </nav>
+
+        <footer class="page-footer">
+          <span>AI Agent Builder · Chapter 07</span>
+          <a href="/">Open Chat UI →</a>
+        </footer>
+      </div>
+    </main>
+  </div>
+
+  <script src="../assets/app.js"></script>
+</body>
+</html>

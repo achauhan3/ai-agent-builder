@@ -236,14 +236,24 @@ class ToolRegistry:
         return json.dumps(result, ensure_ascii=False, default=str)
 
 
-def create_default_registry(settings: Settings) -> ToolRegistry:
-    """Create a ``ToolRegistry`` pre-populated with web search and fetch tools.
+def create_default_registry(
+    settings: Settings,
+    notes_store: Any | None = None,
+    rag_store: Any | None = None,
+) -> ToolRegistry:
+    """Create a ``ToolRegistry`` pre-populated with default research tools.
+
+    Always registers ``web_search`` and ``web_fetch``. When ``notes_store`` or
+    ``rag_store`` are supplied, the corresponding notes and RAG tools are
+    registered as well.
 
     Args:
         settings: Application settings supplying default limits and timeouts.
+        notes_store: Optional notes store enabling persistent note tools.
+        rag_store: Optional vector RAG store enabling local knowledge tools.
 
     Returns:
-        Configured ``ToolRegistry`` with ``web_search`` and ``web_fetch``.
+        Configured ``ToolRegistry``.
     """
     registry = ToolRegistry()
     default_max_results = settings.max_search_results
@@ -275,5 +285,15 @@ def create_default_registry(settings: Settings) -> ToolRegistry:
             max_chars=max_chars,
             timeout=default_timeout,
         )
+
+    if notes_store is not None:
+        from src.tools.notes_tools import register_notes_tools
+
+        register_notes_tools(registry, notes_store)
+
+    if rag_store is not None:
+        from src.tools.rag_tools import register_rag_tools
+
+        register_rag_tools(registry, rag_store, default_top_k=settings.rag_top_k)
 
     return registry

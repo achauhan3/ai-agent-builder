@@ -101,6 +101,7 @@ class TestServerAPI:
         fake_agent = SimpleNamespace(run=fake_run)
         monkeypatch.setattr(server, "agent", fake_agent)
         server.sessions.clear()
+        server.get_session("test-sse").clear()
 
         client = TestClient(server.app)
         resp = client.post(
@@ -117,6 +118,7 @@ class TestServerAPI:
 
     def test_reset_session_clears_memory(self) -> None:
         session = server.get_session("reset-me")
+        session.clear()
         session.add_message("user", "Remember this")
         assert len(session.get_messages()) == 1
 

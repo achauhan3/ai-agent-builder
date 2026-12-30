@@ -9,18 +9,26 @@
     maxSteps: 6,
     defaultModel: "",
     selectedModel: "",
+    defaultEngine: "scratch",
+    selectedEngine: "scratch",
+    engines: [],
     baseUrl: DEFAULT_BASE_URL,
     llmReachable: false,
     bannerDismissed: false,
     isStreaming: false,
     abortController: null,
+    workspaceOpen: false,
+    activeTab: "sessions",
+    notesSearchTimer: null,
   };
 
   // DOM references
   const dom = {
     statusBadge: document.getElementById("status-badge"),
     statusText: document.getElementById("status-text"),
+    engineSelect: document.getElementById("engine-select"),
     modelSelect: document.getElementById("model-select"),
+    workspaceToggleBtn: document.getElementById("workspace-toggle-btn"),
     newChatBtn: document.getElementById("new-chat-btn"),
     offlineBanner: document.getElementById("offline-banner"),
     offlineBannerDetail: document.getElementById("offline-banner-detail"),
@@ -37,6 +45,38 @@
     sendBtn: document.getElementById("send-btn"),
     stopBtn: document.getElementById("stop-btn"),
     sessionIndicator: document.getElementById("session-indicator"),
+    // Workspace drawer
+    workspaceBackdrop: document.getElementById("workspace-backdrop"),
+    workspaceDrawer: document.getElementById("workspace-drawer"),
+    workspaceCloseBtn: document.getElementById("workspace-close-btn"),
+    drawerTabs: document.querySelectorAll(".drawer-tab"),
+    drawerPanels: document.querySelectorAll(".drawer-panel"),
+    // Sessions tab
+    refreshSessionsBtn: document.getElementById("refresh-sessions-btn"),
+    sessionsList: document.getElementById("sessions-list"),
+    // Notes tab
+    refreshNotesBtn: document.getElementById("refresh-notes-btn"),
+    notesSearchInput: document.getElementById("notes-search-input"),
+    noteCreateForm: document.getElementById("note-create-form"),
+    noteTitleInput: document.getElementById("note-title-input"),
+    noteContentInput: document.getElementById("note-content-input"),
+    noteTagsInput: document.getElementById("note-tags-input"),
+    notesFeedback: document.getElementById("notes-feedback"),
+    notesList: document.getElementById("notes-list"),
+    // Knowledge (RAG) tab
+    refreshRagBtn: document.getElementById("refresh-rag-btn"),
+    ragDropzone: document.getElementById("rag-dropzone"),
+    ragFileInput: document.getElementById("rag-file-input"),
+    ragFeedback: document.getElementById("rag-feedback"),
+    ragStats: document.getElementById("rag-stats"),
+    ragSourcesList: document.getElementById("rag-sources-list"),
+    // Traces tab
+    refreshTracesBtn: document.getElementById("refresh-traces-btn"),
+    kpiTotalRuns: document.getElementById("kpi-total-runs"),
+    kpiAvgLatency: document.getElementById("kpi-avg-latency"),
+    kpiTotalTokens: document.getElementById("kpi-total-tokens"),
+    kpiErrorCount: document.getElementById("kpi-error-count"),
+    tracesList: document.getElementById("traces-list"),
   };
 
   function generateSessionId() {
@@ -341,6 +381,64 @@
     dom.toolsMeta.hidden = false;
   }
 
+  function populateEngineSelect(engines, defaultEngine) {
+    if (!dom.engineSelect) return;
+    const list = Array.isArray(engines) ? engines.filter(Boolean) : [];
+    if (list.length === 0) return;
+
+    const previous = state.selectedEngine;
+    dom.engineSelect.innerHTML = "";
+
+    const values = [];
+    list.forEach((item) => {
+      const id = typeof item === "string" ? item : item.id || item.name;
+      if (!id) return;
+      const label =
+        typeof item === "string"
+          ? item
+          : item.label || item.name || item.id;
+      const available =
+        typeof item === "object" && item !== null && "available" in item
+          ? Boolean(item.available)
+          : true;
+
+      const opt = document.createElement("option");
+      opt.value = id;
+      opt.textContent = available ? label : `${label} (unavailable)`;
+      opt.disabled = !available;
+      if (typeof item === "object" && item && item.description) {
+        opt.title = item.description;
+      }
+      dom.engineSelect.appendChild(opt);
+      if (available) values.push(id);
+    });
+
+    if (previous && values.includes(previous)) {
+      dom.engineSelect.value = previous;
+      state.selectedEngine = previous;
+    } else if (defaultEngine && values.includes(defaultEngine)) {
+      dom.engineSelect.value = defaultEngine;
+      state.selectedEngine = defaultEngine;
+    } else if (values.length > 0) {
+      dom.engineSelect.value = values[0];
+      state.selectedEngine = values[0];
+    }
+  }
+
+  async function loadEngines() {
+    if (!dom.engineSelect) return;
+    try {
+      const res = await fetch("/api/engines", { cache: "no-store" });
+      if (!res.ok) return;
+      const data = await res.json();
+      state.engines = Array.isArray(data.engines) ? data.engines : [];
+      state.defaultEngine = data.default_engine || "scratch";
+      populateEngineSelect(state.engines, state.defaultEngine);
+    } catch {
+      // Keep default fallback options rendered in HTML.
+    }
+  }
+
   async function checkBackendStatus(forceShowBanner = false) {
     if (forceShowBanner) state.bannerDismissed = false;
     setStatusBadge("checking", "Checking…", "Checking LM Studio connection…");
@@ -563,15 +661,31 @@
       scrollToBottom(false);
     }
 
-    function addThinking(step, message) {
+    function formatAgentRoleBadge(agentName) {
+      if (!agentName) return "";
+      const raw = String(agentName).trim();
+      if (!raw) return "";
+      const lower = raw.toLowerCase();
+      let roleClass = "role-default";
+      if (lower.includes("plan")) roleClass = "role-planner";
+      else if (lower.includes("research")) roleClass = "role-researcher";
+      else if (lower.includes("write") || lower.includes("synth")) roleClass = "role-writer";
+      const label = raw.charAt(0).toUpperCase() + raw.slice(1);
+      return `<span class="agent-role-badge ${roleClass}">${escapeHtml(label)}</span>`;
+    }
+
+    function addThinking(step, message, agentName = null) {
       updateStep(step);
-      statusLabel.textContent = "Agent trace · Thinking…";
+      statusLabel.textContent = agentName
+        ? `Agent trace · ${agentName} thinking…`
+        : "Agent trace · Thinking…";
 
       const item = document.createElement("div");
       item.className = "trace-item trace-thinking";
       item.innerHTML = `
         <div class="trace-item-header">
           <span class="trace-kind">Thinking</span>
+          ${formatAgentRoleBadge(agentName)}
           <span class="trace-step-num">Step ${escapeHtml(step)}</span>
         </div>
         <div class="trace-thinking-text">${escapeHtml(message)}</div>
@@ -582,6 +696,7 @@
     function addToolCall(step, payload) {
       updateStep(step);
       const toolName = payload.name || "tool";
+      const agentName = payload.agent || null;
       statusLabel.textContent = `Agent trace · Calling ${toolName}…`;
 
       let formattedArgs = "{}";
@@ -596,6 +711,7 @@
       item.innerHTML = `
         <div class="trace-item-header">
           <span class="trace-kind">Tool Call</span>
+          ${formatAgentRoleBadge(agentName)}
           <span class="tool-name-badge">${escapeHtml(toolName)}</span>
           <span class="trace-step-num">Step ${escapeHtml(step)}</span>
         </div>
@@ -607,6 +723,7 @@
     function addToolResult(step, payload) {
       updateStep(step);
       const toolName = payload.name || "tool";
+      const agentName = payload.agent || null;
       const isError = Boolean(payload.is_error);
       const durationMs =
         typeof payload.duration_ms === "number"
@@ -626,6 +743,7 @@
       header.className = "trace-item-header";
       header.innerHTML = `
         <span class="trace-kind">${isError ? "Tool Error" : "Tool Result"}</span>
+        ${formatAgentRoleBadge(agentName)}
         <span class="tool-name-badge">${escapeHtml(toolName)}</span>
         ${durationMs ? `<span class="duration-badge">${escapeHtml(durationMs)}</span>` : ""}
         <span class="trace-step-num">Step ${escapeHtml(step)}</span>
@@ -654,7 +772,7 @@
       appendTraceItem(item);
     }
 
-    function addError(step, message) {
+    function addError(step, message, agentName = null) {
       updateStep(step);
       tracePanel.classList.add("has-error");
       statusLabel.textContent = "Agent trace · Error";
@@ -664,6 +782,7 @@
       item.innerHTML = `
         <div class="trace-item-header">
           <span class="trace-kind">Error</span>
+          ${formatAgentRoleBadge(agentName)}
           ${typeof step === "number" ? `<span class="trace-step-num">Step ${escapeHtml(step)}</span>` : ""}
         </div>
         <div class="trace-error-text">${escapeHtml(message)}</div>
@@ -870,6 +989,7 @@
           message,
           session_id: state.sessionId,
           model: state.selectedModel || null,
+          engine: state.selectedEngine || null,
         }),
         signal: controller.signal,
       });
@@ -901,7 +1021,7 @@
 
         switch (eventType) {
           case "thinking":
-            turn.addThinking(step, payload.message || "Thinking…");
+            turn.addThinking(step, payload.message || "Thinking…", payload.agent || null);
             break;
           case "tool_call":
             turn.addToolCall(step, payload);
@@ -914,7 +1034,7 @@
             break;
           case "error":
             sawError = true;
-            turn.addError(step, payload.message || "An unexpected error occurred.");
+            turn.addError(step, payload.message || "An unexpected error occurred.", payload.agent || null);
             break;
           case "done":
             turn.finalize({ stopped: false, errored: sawError });
@@ -966,6 +1086,571 @@
     }
   }
 
+  // ---------- Workspace Drawer ----------
+
+  function setActiveSessionId(nextId) {
+    state.sessionId = nextId;
+    try {
+      window.sessionStorage.setItem(SESSION_STORAGE_KEY, nextId);
+    } catch {
+      // Ignore storage errors in private browsing.
+    }
+    updateSessionIndicator();
+  }
+
+  function showFeedback(el, message, isError = false) {
+    if (!el) return;
+    if (!message) {
+      el.hidden = true;
+      el.textContent = "";
+      el.className = "drawer-feedback";
+      return;
+    }
+    el.textContent = message;
+    el.className = `drawer-feedback ${isError ? "is-error" : "is-ok"}`;
+    el.hidden = false;
+  }
+
+  function formatTimestamp(ts) {
+    if (!ts) return "";
+    const date = typeof ts === "number" ? new Date(ts < 1e12 ? ts * 1000 : ts) : new Date(ts);
+    if (Number.isNaN(date.getTime())) return String(ts);
+    return date.toLocaleString(undefined, {
+      month: "short",
+      day: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+  }
+
+  function openWorkspaceDrawer(tabName) {
+    state.workspaceOpen = true;
+    dom.workspaceBackdrop.hidden = false;
+    dom.workspaceDrawer.hidden = false;
+    dom.workspaceDrawer.setAttribute("aria-hidden", "false");
+    dom.workspaceToggleBtn.setAttribute("aria-expanded", "true");
+    switchWorkspaceTab(tabName || state.activeTab);
+  }
+
+  function closeWorkspaceDrawer() {
+    state.workspaceOpen = false;
+    dom.workspaceBackdrop.hidden = true;
+    dom.workspaceDrawer.hidden = true;
+    dom.workspaceDrawer.setAttribute("aria-hidden", "true");
+    dom.workspaceToggleBtn.setAttribute("aria-expanded", "false");
+  }
+
+  function switchWorkspaceTab(tabName) {
+    state.activeTab = tabName;
+    dom.drawerTabs.forEach((btn) => {
+      const active = btn.getAttribute("data-tab") === tabName;
+      btn.classList.toggle("is-active", active);
+      btn.setAttribute("aria-selected", String(active));
+    });
+    dom.drawerPanels.forEach((panel) => {
+      panel.hidden = panel.getAttribute("data-panel") !== tabName;
+    });
+
+    if (tabName === "sessions") loadSessions();
+    else if (tabName === "notes") loadNotes(dom.notesSearchInput.value.trim());
+    else if (tabName === "knowledge") loadRagSources();
+    else if (tabName === "traces") loadTraces();
+  }
+
+  function renderHistoryMessages(messages) {
+    dom.messages.innerHTML = "";
+    const list = Array.isArray(messages) ? messages : [];
+    const visible = list.filter((m) => m && (m.role === "user" || m.role === "assistant") && m.content);
+    if (visible.length === 0) {
+      showWelcomeScreen();
+      return;
+    }
+    hideWelcomeScreen();
+    visible.forEach((msg) => {
+      if (msg.role === "user") {
+        appendUserMessage(String(msg.content));
+      } else {
+        const wrapper = document.createElement("article");
+        wrapper.className = "message message-assistant";
+        const card = document.createElement("div");
+        card.className = "assistant-answer-card";
+        const md = document.createElement("div");
+        md.className = "markdown-body";
+        renderSafeMarkdownInto(md, String(msg.content));
+        card.appendChild(md);
+        wrapper.appendChild(card);
+        dom.messages.appendChild(wrapper);
+      }
+    });
+    scrollToBottom(true);
+  }
+
+  // Tab 1: Sessions
+  async function loadSessions() {
+    dom.sessionsList.innerHTML = `<div class="drawer-empty">Loading sessions…</div>`;
+    try {
+      const res = await fetch("/api/sessions", { cache: "no-store" });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      const sessions = Array.isArray(data.sessions) ? data.sessions : [];
+
+      if (sessions.length === 0) {
+        dom.sessionsList.innerHTML = `<div class="drawer-empty">No saved sessions yet.</div>`;
+        return;
+      }
+
+      dom.sessionsList.innerHTML = "";
+      sessions.forEach((sess) => {
+        const id = sess.session_id || sess.id;
+        if (!id) return;
+        const card = document.createElement("div");
+        card.className = `drawer-card${id === state.sessionId ? " is-active" : ""}`;
+
+        const count = sess.message_count ?? sess.count ?? 0;
+        const updated = formatTimestamp(sess.updated_at || sess.last_message_at || sess.created_at);
+        const preview = sess.preview || sess.last_message || "";
+
+        const row = document.createElement("div");
+        row.className = "drawer-card-row";
+        const title = document.createElement("span");
+        title.className = "drawer-card-title";
+        title.textContent = id.length > 22 ? `${id.slice(0, 12)}…${id.slice(-6)}` : id;
+        title.title = id;
+
+        const actions = document.createElement("div");
+        actions.className = "drawer-card-actions";
+
+        const loadBtn = document.createElement("button");
+        loadBtn.type = "button";
+        loadBtn.className = "btn btn-secondary btn-xs";
+        loadBtn.textContent = id === state.sessionId ? "Active" : "Load";
+        loadBtn.addEventListener("click", () => switchToSession(id));
+
+        const delBtn = document.createElement("button");
+        delBtn.type = "button";
+        delBtn.className = "btn-danger-ghost";
+        delBtn.textContent = "Delete";
+        delBtn.addEventListener("click", () => deleteSession(id));
+
+        actions.append(loadBtn, delBtn);
+        row.append(title, actions);
+        card.appendChild(row);
+
+        const meta = document.createElement("div");
+        meta.className = "drawer-card-meta";
+        meta.textContent = `${count} msg${count === 1 ? "" : "s"}${updated ? ` · ${updated}` : ""}`;
+        card.appendChild(meta);
+
+        if (preview) {
+          const body = document.createElement("div");
+          body.className = "drawer-card-body";
+          body.textContent = String(preview).slice(0, 120);
+          card.appendChild(body);
+        }
+
+        dom.sessionsList.appendChild(card);
+      });
+    } catch (err) {
+      dom.sessionsList.innerHTML = `<div class="drawer-empty">Failed to load sessions: ${escapeHtml(err.message || err)}</div>`;
+    }
+  }
+
+  async function switchToSession(sessionId) {
+    if (state.isStreaming) stopStreaming();
+    try {
+      const res = await fetch(`/api/sessions/${encodeURIComponent(sessionId)}/messages`, { cache: "no-store" });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      setActiveSessionId(sessionId);
+      renderHistoryMessages(data.messages || []);
+      loadSessions();
+    } catch (err) {
+      dom.sessionsList.insertAdjacentHTML(
+        "afterbegin",
+        `<div class="drawer-feedback is-error">Could not load session: ${escapeHtml(err.message || err)}</div>`
+      );
+    }
+  }
+
+  async function deleteSession(sessionId) {
+    try {
+      const res = await fetch(`/api/sessions/${encodeURIComponent(sessionId)}`, { method: "DELETE" });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      if (sessionId === state.sessionId) {
+        setActiveSessionId(generateSessionId());
+        dom.messages.innerHTML = "";
+        showWelcomeScreen();
+      }
+      loadSessions();
+    } catch (err) {
+      dom.sessionsList.insertAdjacentHTML(
+        "afterbegin",
+        `<div class="drawer-feedback is-error">Could not delete session: ${escapeHtml(err.message || err)}</div>`
+      );
+    }
+  }
+
+  // Tab 2: Notes
+  async function loadNotes(query = "") {
+    dom.notesList.innerHTML = `<div class="drawer-empty">Loading notes…</div>`;
+    try {
+      const url = query ? `/api/notes?q=${encodeURIComponent(query)}` : "/api/notes";
+      const res = await fetch(url, { cache: "no-store" });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      const notes = Array.isArray(data.notes) ? data.notes : [];
+
+      if (notes.length === 0) {
+        dom.notesList.innerHTML = `<div class="drawer-empty">${query ? "No matching notes." : "No notes saved yet."}</div>`;
+        return;
+      }
+
+      dom.notesList.innerHTML = "";
+      notes.forEach((note) => {
+        const noteId = note.id ?? note.note_id;
+        const card = document.createElement("div");
+        card.className = "drawer-card";
+
+        const row = document.createElement("div");
+        row.className = "drawer-card-row";
+        const title = document.createElement("span");
+        title.className = "drawer-card-title";
+        title.textContent = note.title || "Untitled note";
+
+        const delBtn = document.createElement("button");
+        delBtn.type = "button";
+        delBtn.className = "btn-danger-ghost";
+        delBtn.textContent = "Delete";
+        delBtn.addEventListener("click", () => deleteNote(noteId));
+
+        row.append(title, delBtn);
+        card.appendChild(row);
+
+        if (note.content) {
+          const body = document.createElement("div");
+          body.className = "drawer-card-body";
+          body.textContent = note.content;
+          card.appendChild(body);
+        }
+
+        const tags = Array.isArray(note.tags)
+          ? note.tags
+          : typeof note.tags === "string" && note.tags.trim()
+            ? note.tags.split(",").map((t) => t.trim()).filter(Boolean)
+            : [];
+        if (tags.length > 0) {
+          const tagRow = document.createElement("div");
+          tagRow.className = "tag-row";
+          tags.forEach((tag) => {
+            const pill = document.createElement("span");
+            pill.className = "tag-pill";
+            pill.textContent = tag;
+            tagRow.appendChild(pill);
+          });
+          card.appendChild(tagRow);
+        }
+
+        const ts = formatTimestamp(note.updated_at || note.created_at);
+        if (ts) {
+          const meta = document.createElement("div");
+          meta.className = "drawer-card-meta";
+          meta.textContent = ts;
+          card.appendChild(meta);
+        }
+
+        dom.notesList.appendChild(card);
+      });
+    } catch (err) {
+      dom.notesList.innerHTML = `<div class="drawer-empty">Failed to load notes: ${escapeHtml(err.message || err)}</div>`;
+    }
+  }
+
+  async function handleCreateNote(event) {
+    event.preventDefault();
+    const title = dom.noteTitleInput.value.trim();
+    const content = dom.noteContentInput.value.trim();
+    const rawTags = dom.noteTagsInput.value.trim();
+    const tags = rawTags
+      ? rawTags.split(",").map((t) => t.trim()).filter(Boolean)
+      : [];
+
+    if (!title || !content) {
+      showFeedback(dom.notesFeedback, "Please enter both a title and content.", true);
+      return;
+    }
+
+    try {
+      const res = await fetch("/api/notes", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ title, content, tags }),
+      });
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.detail || `HTTP ${res.status}`);
+      }
+      dom.noteCreateForm.reset();
+      showFeedback(dom.notesFeedback, "Note saved.", false);
+      loadNotes(dom.notesSearchInput.value.trim());
+    } catch (err) {
+      showFeedback(dom.notesFeedback, `Failed to save note: ${err.message || err}`, true);
+    }
+  }
+
+  async function deleteNote(noteId) {
+    if (noteId === undefined || noteId === null) return;
+    try {
+      const res = await fetch(`/api/notes/${encodeURIComponent(noteId)}`, { method: "DELETE" });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      showFeedback(dom.notesFeedback, "Note deleted.", false);
+      loadNotes(dom.notesSearchInput.value.trim());
+    } catch (err) {
+      showFeedback(dom.notesFeedback, `Failed to delete note: ${err.message || err}`, true);
+    }
+  }
+
+  // Tab 3: Knowledge (RAG)
+  async function loadRagSources() {
+    dom.ragSourcesList.innerHTML = `<div class="drawer-empty">Loading knowledge sources…</div>`;
+    try {
+      const res = await fetch("/api/rag/sources", { cache: "no-store" });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      const sources = Array.isArray(data.sources) ? data.sources : [];
+      const stats = data.stats || {};
+
+      if (typeof stats.total_chunks === "number" || typeof stats.total_sources === "number") {
+        const sCount = stats.total_sources ?? sources.length;
+        const cCount = stats.total_chunks ?? 0;
+        dom.ragStats.textContent = `${sCount} source${sCount === 1 ? "" : "s"} · ${cCount} chunk${cCount === 1 ? "" : "s"}`;
+        dom.ragStats.hidden = false;
+      } else {
+        dom.ragStats.hidden = true;
+      }
+
+      if (sources.length === 0) {
+        dom.ragSourcesList.innerHTML = `<div class="drawer-empty">No documents indexed yet.</div>`;
+        return;
+      }
+
+      dom.ragSourcesList.innerHTML = "";
+      sources.forEach((src) => {
+        const name = typeof src === "string" ? src : src.source || src.name || "unknown";
+        const chunks = typeof src === "object" && src ? (src.chunk_count ?? src.chunks ?? null) : null;
+
+        const card = document.createElement("div");
+        card.className = "drawer-card";
+        const row = document.createElement("div");
+        row.className = "drawer-card-row";
+
+        const title = document.createElement("span");
+        title.className = "drawer-card-title";
+        title.textContent = name;
+
+        const delBtn = document.createElement("button");
+        delBtn.type = "button";
+        delBtn.className = "btn-danger-ghost";
+        delBtn.textContent = "Delete";
+        delBtn.addEventListener("click", () => deleteRagSource(name));
+
+        row.append(title, delBtn);
+        card.appendChild(row);
+
+        if (chunks !== null) {
+          const meta = document.createElement("div");
+          meta.className = "drawer-card-meta";
+          meta.textContent = `${chunks} chunk${chunks === 1 ? "" : "s"}`;
+          card.appendChild(meta);
+        }
+
+        dom.ragSourcesList.appendChild(card);
+      });
+    } catch (err) {
+      dom.ragStats.hidden = true;
+      dom.ragSourcesList.innerHTML = `<div class="drawer-empty">Failed to load sources: ${escapeHtml(err.message || err)}</div>`;
+    }
+  }
+
+  async function uploadRagFile(file) {
+    if (!file) return;
+    const ext = (file.name.split(".").pop() || "").toLowerCase();
+    if (!["pdf", "md", "txt"].includes(ext)) {
+      showFeedback(dom.ragFeedback, `Unsupported file type ".${ext}". Use .pdf, .md, or .txt.`, true);
+      return;
+    }
+
+    showFeedback(dom.ragFeedback, `Indexing "${file.name}"…`, false);
+    const formData = new FormData();
+    formData.append("file", file);
+
+    try {
+      const res = await fetch("/api/rag/upload", {
+        method: "POST",
+        body: formData,
+      });
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.detail || `HTTP ${res.status}`);
+      }
+      const data = await res.json();
+      const chunks = data.chunks_indexed ?? data.chunk_count ?? data.chunks ?? "";
+      showFeedback(
+        dom.ragFeedback,
+        `Indexed "${file.name}"${chunks !== "" ? ` (${chunks} chunks)` : ""}.`,
+        false
+      );
+      loadRagSources();
+    } catch (err) {
+      showFeedback(dom.ragFeedback, `Upload failed: ${err.message || err}`, true);
+    } finally {
+      dom.ragFileInput.value = "";
+    }
+  }
+
+  async function deleteRagSource(sourceName) {
+    try {
+      const res = await fetch(`/api/rag/sources/${encodeURIComponent(sourceName)}`, { method: "DELETE" });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      showFeedback(dom.ragFeedback, `Removed "${sourceName}".`, false);
+      loadRagSources();
+    } catch (err) {
+      showFeedback(dom.ragFeedback, `Delete failed: ${err.message || err}`, true);
+    }
+  }
+
+  // Tab 4: Traces
+  async function loadTraces() {
+    dom.tracesList.innerHTML = `<div class="drawer-empty">Loading traces…</div>`;
+    try {
+      const res = await fetch("/api/traces?limit=50", { cache: "no-store" });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      const traces = Array.isArray(data.traces) ? data.traces : [];
+      const stats = data.stats || {};
+
+      dom.kpiTotalRuns.textContent = String(stats.total_runs ?? traces.length);
+      const avgLat = stats.avg_latency_ms ?? stats.avg_duration_ms ?? 0;
+      dom.kpiAvgLatency.textContent = `${Math.round(Number(avgLat) || 0)} ms`;
+      dom.kpiTotalTokens.textContent = String(stats.total_tokens ?? 0);
+      dom.kpiErrorCount.textContent = String(stats.error_count ?? stats.errors ?? 0);
+
+      if (traces.length === 0) {
+        dom.tracesList.innerHTML = `<div class="drawer-empty">No traces recorded yet.</div>`;
+        return;
+      }
+
+      dom.tracesList.innerHTML = "";
+      traces.forEach((trace) => {
+        const traceId = trace.trace_id || trace.id;
+        const status = trace.status
+          ? String(trace.status).toLowerCase()
+          : trace.error
+            ? "error"
+            : "completed";
+        const statusClass =
+          status.includes("err") || status.includes("fail")
+            ? "is-error"
+            : status.includes("run")
+              ? "is-running"
+              : "is-completed";
+        const engine = trace.engine || "scratch";
+        const latency = trace.duration_ms ?? trace.latency_ms ?? null;
+        const tokens = trace.total_tokens ?? null;
+        const query = trace.user_message || trace.prompt || trace.input || traceId;
+
+        const card = document.createElement("div");
+        card.className = "drawer-card trace-row-card";
+        card.setAttribute("role", "button");
+        card.setAttribute("tabindex", "0");
+
+        const row = document.createElement("div");
+        row.className = "drawer-card-row";
+        const title = document.createElement("span");
+        title.className = "drawer-card-title";
+        title.textContent = String(query).slice(0, 72) || traceId;
+
+        const badge = document.createElement("span");
+        badge.className = `trace-row-status ${statusClass}`;
+        badge.textContent = status;
+        row.append(title, badge);
+        card.appendChild(row);
+
+        const metaParts = [engine];
+        if (latency !== null && latency !== undefined) metaParts.push(`${Math.round(Number(latency))} ms`);
+        if (tokens !== null && tokens !== undefined) metaParts.push(`${tokens} tok`);
+        const ts = formatTimestamp(trace.started_at || trace.created_at);
+        if (ts) metaParts.push(ts);
+
+        const meta = document.createElement("div");
+        meta.className = "drawer-card-meta";
+        meta.textContent = metaParts.join(" · ");
+        card.appendChild(meta);
+
+        const timeline = document.createElement("div");
+        timeline.className = "trace-events-timeline";
+        timeline.hidden = true;
+        card.appendChild(timeline);
+
+        let loaded = false;
+        async function toggleDetails() {
+          if (!timeline.hidden) {
+            timeline.hidden = true;
+            return;
+          }
+          timeline.hidden = false;
+          if (loaded || !traceId) return;
+          timeline.innerHTML = `<div class="drawer-card-meta">Loading events…</div>`;
+          try {
+            const detailRes = await fetch(`/api/traces/${encodeURIComponent(traceId)}`, { cache: "no-store" });
+            if (!detailRes.ok) throw new Error(`HTTP ${detailRes.status}`);
+            const detail = await detailRes.json();
+            const events = Array.isArray(detail.events) ? detail.events : [];
+            loaded = true;
+            if (events.length === 0) {
+              timeline.innerHTML = `<div class="drawer-card-meta">No events recorded.</div>`;
+              return;
+            }
+            timeline.innerHTML = "";
+            events.forEach((evt) => {
+              const entry = document.createElement("div");
+              entry.className = "trace-event-entry";
+              const head = document.createElement("div");
+              head.className = "trace-event-head";
+              const evtType = evt.event_type || evt.type || "event";
+              const stepNum = evt.step ?? 0;
+              const payload = evt.data || evt.payload || {};
+              const agentName = typeof payload === "object" && payload ? payload.agent : null;
+
+              head.innerHTML = `<span class="trace-event-type">${escapeHtml(evtType)}</span><span class="drawer-card-meta">step ${escapeHtml(stepNum)}</span>${agentName ? `<span class="agent-role-badge">${escapeHtml(agentName)}</span>` : ""}`;
+              entry.appendChild(head);
+
+              const pre = document.createElement("pre");
+              pre.className = "trace-event-payload";
+              pre.textContent =
+                typeof payload === "string" ? payload : JSON.stringify(payload, null, 2);
+              entry.appendChild(pre);
+              timeline.appendChild(entry);
+            });
+          } catch (err) {
+            timeline.innerHTML = `<div class="drawer-feedback is-error">Failed to load events: ${escapeHtml(err.message || err)}</div>`;
+          }
+        }
+
+        card.addEventListener("click", toggleDetails);
+        card.addEventListener("keydown", (e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            toggleDetails();
+          }
+        });
+
+        dom.tracesList.appendChild(card);
+      });
+    } catch (err) {
+      dom.tracesList.innerHTML = `<div class="drawer-empty">Failed to load traces: ${escapeHtml(err.message || err)}</div>`;
+    }
+  }
+
   // ---------- Event Wiring ----------
 
   function bindEvents() {
@@ -989,6 +1674,12 @@
     dom.stopBtn.addEventListener("click", stopStreaming);
     dom.newChatBtn.addEventListener("click", resetSession);
 
+    if (dom.engineSelect) {
+      dom.engineSelect.addEventListener("change", () => {
+        state.selectedEngine = dom.engineSelect.value;
+      });
+    }
+
     dom.modelSelect.addEventListener("change", () => {
       state.selectedModel = dom.modelSelect.value;
     });
@@ -1008,6 +1699,73 @@
         sendMessage(prompt);
       }
     });
+
+    // Workspace drawer events
+    dom.workspaceToggleBtn.addEventListener("click", () => {
+      if (state.workspaceOpen) closeWorkspaceDrawer();
+      else openWorkspaceDrawer(state.activeTab);
+    });
+    dom.workspaceCloseBtn.addEventListener("click", closeWorkspaceDrawer);
+    dom.workspaceBackdrop.addEventListener("click", closeWorkspaceDrawer);
+
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && state.workspaceOpen) {
+        closeWorkspaceDrawer();
+      }
+    });
+
+    dom.drawerTabs.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const tab = btn.getAttribute("data-tab");
+        if (tab) switchWorkspaceTab(tab);
+      });
+    });
+
+    // Sessions tab
+    dom.refreshSessionsBtn.addEventListener("click", loadSessions);
+
+    // Notes tab
+    dom.refreshNotesBtn.addEventListener("click", () => loadNotes(dom.notesSearchInput.value.trim()));
+    dom.noteCreateForm.addEventListener("submit", handleCreateNote);
+    dom.notesSearchInput.addEventListener("input", () => {
+      if (state.notesSearchTimer) clearTimeout(state.notesSearchTimer);
+      state.notesSearchTimer = setTimeout(() => {
+        loadNotes(dom.notesSearchInput.value.trim());
+      }, 220);
+    });
+
+    // Knowledge (RAG) tab
+    dom.refreshRagBtn.addEventListener("click", loadRagSources);
+    dom.ragDropzone.addEventListener("click", () => dom.ragFileInput.click());
+    dom.ragDropzone.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        dom.ragFileInput.click();
+      }
+    });
+    dom.ragFileInput.addEventListener("change", () => {
+      const file = dom.ragFileInput.files && dom.ragFileInput.files[0];
+      if (file) uploadRagFile(file);
+    });
+    ["dragenter", "dragover"].forEach((evtName) => {
+      dom.ragDropzone.addEventListener(evtName, (e) => {
+        e.preventDefault();
+        dom.ragDropzone.classList.add("is-dragover");
+      });
+    });
+    ["dragleave", "drop"].forEach((evtName) => {
+      dom.ragDropzone.addEventListener(evtName, (e) => {
+        e.preventDefault();
+        dom.ragDropzone.classList.remove("is-dragover");
+      });
+    });
+    dom.ragDropzone.addEventListener("drop", (e) => {
+      const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+      if (file) uploadRagFile(file);
+    });
+
+    // Traces tab
+    dom.refreshTracesBtn.addEventListener("click", loadTraces);
   }
 
   // ---------- Init ----------
@@ -1016,6 +1774,7 @@
     updateSessionIndicator();
     bindEvents();
     autoResizeTextarea();
+    loadEngines();
     checkBackendStatus(false);
     dom.messageInput.focus();
   }

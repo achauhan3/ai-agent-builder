@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chapter 10: Tracing &amp; Automated Evals — AI Agent Builder</title>
+  <link rel="stylesheet" href="../assets/style.css" />
+</head>
+<body>
+  <header class="mobile-header">
+    <div class="mobile-header-left">
+      <button class="icon-btn" type="button" data-sidebar-toggle aria-label="Toggle navigation" aria-expanded="false">☰</button>
+      <a class="mobile-brand" href="../index.html">AI Agent Builder</a>
+    </div>
+    <button class="theme-toggle" type="button" data-theme-toggle aria-label="Switch theme">
+      <span class="theme-icon">☾</span>
+      <span class="theme-label">Dark</span>
+    </button>
+  </header>
+
+  <div class="sidebar-backdrop"></div>
+
+  <div class="layout">
+    <aside class="sidebar" aria-label="Course navigation">
+      <div class="sidebar-header">
+        <a class="brand" href="../index.html">
+          <span class="brand-icon">A</span>
+          <span>
+            AI Agent Builder
+            <span class="brand-sub">v1 + v2 Capstone Portal</span>
+          </span>
+        </a>
+      </div>
+
+      <div class="sidebar-progress">
+        <div class="progress-header">
+          <span>Course Progress</span>
+          <span class="progress-count" data-progress-count>0 / 11</span>
+        </div>
+        <div class="progress-track">
+          <div class="progress-fill" data-progress-fill></div>
+        </div>
+      </div>
+
+      <nav class="sidebar-nav">
+        <div class="nav-label">Start Here</div>
+        <a class="nav-link" href="../index.html">
+          <span class="nav-num">⌂</span>
+          <span class="nav-title">Overview &amp; Setup</span>
+        </a>
+
+        <div class="nav-label">v1 · Core Agent</div>
+        <a class="nav-link" href="01-foundations.html" data-chapter="01">
+          <span class="nav-num">01</span>
+          <span class="nav-title">Agent Foundations &amp; Config</span>
+        </a>
+        <a class="nav-link" href="02-llm-provider.html" data-chapter="02">
+          <span class="nav-num">02</span>
+          <span class="nav-title">Multi-Model LLM &amp; Memory</span>
+        </a>
+        <a class="nav-link" href="03-tools-and-schemas.html" data-chapter="03">
+          <span class="nav-num">03</span>
+          <span class="nav-title">Tools &amp; JSON Schemas</span>
+        </a>
+        <a class="nav-link" href="04-agent-loop-and-guardrails.html" data-chapter="04">
+          <span class="nav-num">04</span>
+          <span class="nav-title">Agent Loop &amp; Guardrails</span>
+        </a>
+        <a class="nav-link" href="05-web-ui-and-streaming.html" data-chapter="05">
+          <span class="nav-num">05</span>
+          <span class="nav-title">Web UI &amp; SSE Streaming</span>
+        </a>
+        <a class="nav-link" href="06-testing-and-next-steps.html" data-chapter="06">
+          <span class="nav-num">06</span>
+          <span class="nav-title">Testing &amp; Next Steps</span>
+        </a>
+
+        <div class="nav-label">v2 · Production Capstone</div>
+        <a class="nav-link" href="07-persistent-memory-and-notes.html" data-chapter="07">
+          <span class="nav-num">07</span>
+          <span class="nav-title">Persistent Memory &amp; Notes</span>
+        </a>
+        <a class="nav-link" href="08-local-rag-chromadb.html" data-chapter="08">
+          <span class="nav-num">08</span>
+          <span class="nav-title">Local RAG &amp; ChromaDB</span>
+        </a>
+        <a class="nav-link" href="09-multi-agent-workflows.html" data-chapter="09">
+          <span class="nav-num">09</span>
+          <span class="nav-title">Multi-Agent Workflows</span>
+        </a>
+        <a class="nav-link active" href="10-tracing-and-evals.html" data-chapter="10">
+          <span class="nav-num">10</span>
+          <span class="nav-title">Tracing &amp; Automated Evals</span>
+        </a>
+        <a class="nav-link" href="11-framework-comparison.html" data-chapter="11">
+          <span class="nav-num">11</span>
+          <span class="nav-title">Framework Comparison</span>
+        </a>
+      </nav>
+
+      <div class="sidebar-footer">
+        <a class="sidebar-chat-link" href="/">← Chat UI</a>
+        <button class="theme-toggle" type="button" data-theme-toggle aria-label="Switch theme">
+          <span class="theme-icon">☾</span>
+          <span class="theme-label">Dark</span>
+        </button>
+      </div>
+    </aside>
+
+    <main class="main">
+      <div class="content">
+        <div class="breadcrumb">
+          <a href="../index.html">Portal</a>
+          <span>/</span>
+          <span>Chapter 10</span>
+        </div>
+
+        <span class="chapter-badge">Chapter 10 · v2 Observability &amp; Quality</span>
+        <h1>Tracing &amp; Automated Evaluation Harness</h1>
+        <p class="lead">
+          You can't improve what you can't measure. Instead of guessing whether a prompt tweak or model switch actually helped, wrap every agent stream with <code>trace_stream()</code> to record latency, tokens, and tool calls — then grade your agent automatically against a repeatable <code>dataset.json</code> using <code>python -m src.evals.cli</code>.
+        </p>
+
+        <div class="meta-pills">
+          <span class="meta-pill">⏱ ~15 min read</span>
+          <span class="meta-pill">📁 <code>src/tracing/</code> &amp; <code>src/evals/</code></span>
+          <span class="meta-pill">📊 CLI Eval Runner</span>
+        </div>
+
+        <h2>Observability Pipeline</h2>
+        <p>
+          The key design trick is <strong>transparent pass-through wrapping</strong>. <code>trace_stream()</code> consumes an async generator of <code>AgentEvent</code> objects, logs each event plus elapsed latency and token usage to <code>TraceStore</code>, and immediately re-yields the event to the SSE caller.
+        </p>
+
+        <div class="diagram-card">
+          <svg viewBox="0 0 780 230" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Observability pipeline diagram showing Agent stream passing through trace_stream into TraceStore and SSE client, plus Eval runner">
+            <defs>
+              <marker id="obs-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#4f46e5"/>
+              </marker>
+              <marker id="obs-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#059669"/>
+              </marker>
+            </defs>
+
+            <!-- Agent -->
+            <rect x="20" y="34" width="150" height="72" rx="8" fill="var(--surface-elevated)" stroke="var(--accent)" stroke-width="1.8"/>
+            <text x="95" y="64" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--text)">AgentEngine</text>
+            <text x="95" y="84" text-anchor="middle" font-size="10.5" fill="var(--text-muted)">run_stream() events</text>
+
+            <!-- trace_stream -->
+            <rect x="220" y="26" width="180" height="88" rx="10" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="2"/>
+            <text x="310" y="58" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--accent)">trace_stream()</text>
+            <text x="310" y="78" text-anchor="middle" font-size="10.5" fill="var(--text-secondary)">Times each step</text>
+            <text x="310" y="96" text-anchor="middle" font-size="10" fill="var(--text-muted)">Transparent pass-through</text>
+
+            <!-- SSE UI -->
+            <rect x="455" y="34" width="145" height="72" rx="8" fill="var(--surface-elevated)" stroke="#059669" stroke-width="1.6"/>
+            <text x="527" y="64" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--text)">SSE / Chat UI</text>
+            <text x="527" y="84" text-anchor="middle" font-size="10.5" fill="var(--text-muted)">Zero added UX delay</text>
+
+            <!-- TraceStore -->
+            <rect x="220" y="148" width="180" height="66" rx="8" fill="var(--surface-elevated)" stroke="#7c3aed" stroke-width="1.8"/>
+            <text x="310" y="176" text-anchor="middle" font-size="12.5" font-weight="700" fill="#7c3aed">TraceStore</text>
+            <text x="310" y="196" text-anchor="middle" font-size="10" fill="var(--text-muted)">src/tracing/store.py (SQLite)</text>
+
+            <!-- Eval Runner -->
+            <rect x="455" y="148" width="305" height="66" rx="8" fill="var(--success-soft)" stroke="#059669" stroke-width="1.8"/>
+            <text x="607" y="175" text-anchor="middle" font-size="12.5" font-weight="700" fill="#059669">Automated Evaluator + CLI</text>
+            <text x="607" y="195" text-anchor="middle" font-size="10.5" fill="var(--text-secondary)">dataset.json → EvalSuiteResult pass rate</text>
+
+            <!-- Arrows -->
+            <line x1="170" y1="70" x2="218" y2="70" stroke="#4f46e5" stroke-width="1.8" marker-end="url(#obs-arrow)"/>
+            <line x1="400" y1="70" x2="453" y2="70" stroke="#059669" stroke-width="1.8" marker-end="url(#obs-green)"/>
+            <line x1="310" y1="114" x2="310" y2="146" stroke="#4f46e5" stroke-width="1.8" marker-end="url(#obs-arrow)"/>
+            <line x1="400" y1="181" x2="453" y2="181" stroke="#059669" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#obs-green)"/>
+          </svg>
+          <div class="diagram-caption">Figure 10.1 — <code>trace_stream()</code> tees every <code>AgentEvent</code> into <code>TraceStore</code> while passing frames straight through to the browser.</div>
+        </div>
+
+        <h2>Recording Runs with <code>TraceStore</code> &amp; <code>trace_stream()</code></h2>
+        <div class="code-block">
+          <div class="code-header">
+            <span class="code-filename">src/tracing/store.py (annotated walkthrough) <span class="code-lang">python</span></span>
+          </div>
+          <pre><code><span class="kw">import</span> time, uuid
+<span class="kw">from</span> collections.abc <span class="kw">import</span> AsyncIterator
+<span class="kw">from</span> src.agent.events <span class="kw">import</span> <span class="type">AgentEvent</span>
+
+
+<span class="kw">async def</span> <span class="fn">trace_stream</span>(
+    store: <span class="type">TraceStore</span>,
+    session_id: <span class="type">str</span>,
+    query: <span class="type">str</span>,
+    events: <span class="type">AsyncIterator</span>[<span class="type">AgentEvent</span>],
+) -> <span class="type">AsyncIterator</span>[<span class="type">AgentEvent</span>]:
+    <span class="str">"""Record every event, latency, and outcome while streaming unchanged."""</span>
+    trace_id = <span class="type">str</span>(uuid.uuid4())
+    started = time.perf_counter()
+    store.start_trace(trace_id=trace_id, session_id=session_id, query=query)
+    status = <span class="str">"ok"</span>
+    <span class="kw">try</span>:
+        <span class="kw">async for</span> ev <span class="kw">in</span> events:
+            store.record_event(trace_id=trace_id, event=ev)
+            <span class="kw">if</span> ev.type == <span class="str">"error"</span>:
+                status = <span class="str">"error"</span>
+            <span class="kw">yield</span> ev
+    <span class="kw">finally</span>:
+        latency_ms = (time.perf_counter() - started) * <span class="num">1000</span>
+        store.finish_trace(trace_id=trace_id, status=status, latency_ms=latency_ms)</code></pre>
+        </div>
+
+        <h2>Rule-Based Automated Evals (<code>src/evals/evaluator.py</code>)</h2>
+        <p>
+          Before reaching for expensive LLM-as-a-judge graders, start with fast, deterministic, rule-based checks defined in Pydantic models: <code>EvalCase</code>, <code>EvalResult</code>, and <code>EvalSuiteResult</code>.
+        </p>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span class="code-filename">src/evals/dataset.json (example cases) <span class="code-lang">json</span></span>
+          </div>
+          <pre><code>[
+  {
+    <span class="str">"id"</span>: <span class="str">"tool-usage-python"</span>,
+    <span class="str">"prompt"</span>: <span class="str">"What is the latest stable Python 3 release?"</span>,
+    <span class="str">"expected_tools"</span>: [<span class="str">"search_web"</span>],
+    <span class="str">"must_contain"</span>: [<span class="str">"Python"</span>],
+    <span class="str">"max_latency_ms"</span>: <span class="num">30000</span>
+  },
+  {
+    <span class="str">"id"</span>: <span class="str">"notes-recall"</span>,
+    <span class="str">"prompt"</span>: <span class="str">"Check my saved notes for our LM Studio model choice."</span>,
+    <span class="str">"expected_tools"</span>: [<span class="str">"search_notes"</span>],
+    <span class="str">"must_contain"</span>: [<span class="str">"qwen"</span>]
+  }
+]</code></pre>
+        </div>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span class="code-filename">src/evals/evaluator.py (core models) <span class="code-lang">python</span></span>
+          </div>
+          <pre><code><span class="kw">from</span> pydantic <span class="kw">import</span> <span class="type">BaseModel</span>, <span class="type">Field</span>
+
+
+<span class="kw">class</span> <span class="type">EvalCase</span>(<span class="type">BaseModel</span>):
+    id: <span class="type">str</span>
+    prompt: <span class="type">str</span>
+    expected_tools: <span class="type">list</span>[<span class="type">str</span>] = Field(default_factory=<span class="type">list</span>)
+    must_contain: <span class="type">list</span>[<span class="type">str</span>] = Field(default_factory=<span class="type">list</span>)
+    max_latency_ms: <span class="type">float</span> | <span class="kw">None</span> = <span class="kw">None</span>
+
+
+<span class="kw">class</span> <span class="type">EvalResult</span>(<span class="type">BaseModel</span>):
+    case_id: <span class="type">str</span>
+    passed: <span class="type">bool</span>
+    tools_called: <span class="type">list</span>[<span class="type">str</span>]
+    latency_ms: <span class="type">float</span>
+    failures: <span class="type">list</span>[<span class="type">str</span>] = Field(default_factory=<span class="type">list</span>)
+
+
+<span class="kw">class</span> <span class="type">EvalSuiteResult</span>(<span class="type">BaseModel</span>):
+    total: <span class="type">int</span>
+    passed: <span class="type">int</span>
+    pass_rate: <span class="type">float</span>
+    results: <span class="type">list</span>[<span class="type">EvalResult</span>]</code></pre>
+        </div>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span class="code-filename">Run the eval suite from the terminal <span class="code-lang">bash</span></span>
+          </div>
+          <pre><code>python -m src.evals.cli --dataset src/evals/dataset.json</code></pre>
+        </div>
+
+        <div class="callout mental-model">
+          <div class="callout-title">Mental Model: Unit Tests vs. Evals</div>
+          <p>
+            <strong>Unit tests</strong> (Chapter 06) mock the LLM to verify your <em>code</em> works deterministically. <strong>Evals</strong> (Chapter 10) run the real model + tools against <code>dataset.json</code> to verify your <em>agent's behavior</em> (tool choice, grounding, latency) hasn't regressed after a prompt or model change.
+          </p>
+        </div>
+
+        <section class="quiz-section" aria-label="Chapter 10 Quiz">
+          <div class="quiz-header">
+            <h2>Check Your Understanding</h2>
+            <span class="quiz-score">Score: 0 / 3</span>
+          </div>
+
+          <div class="quiz-card" data-quiz="ch10-q1" data-answer="a" data-explanation="Because trace_stream() yields every AgentEvent immediately after recording it, callers keep real-time SSE streaming with zero refactoring.">
+            <p class="quiz-question">1. Why is <code>trace_stream()</code> implemented as an async generator that yields each event immediately?</p>
+            <div class="quiz-options">
+              <button class="quiz-option" type="button" data-option="a"><span class="quiz-option-key">a</span><span>So observability wraps the stream transparently without buffering or breaking live SSE updates.</span></button>
+              <button class="quiz-option" type="button" data-option="b"><span class="quiz-option-key">b</span><span>Because SQLite can only read from async generators.</span></button>
+              <button class="quiz-option" type="button" data-option="c"><span class="quiz-option-key">c</span><span>To intentionally hide error events from the browser UI.</span></button>
+            </div>
+            <div class="quiz-feedback"></div>
+          </div>
+
+          <div class="quiz-card" data-quiz="ch10-q2" data-answer="c" data-explanation="Rule-based evals check concrete invariants like expected_tools, must_contain keywords, and max_latency_ms cheaply and reproducibly.">
+            <p class="quiz-question">2. Which of the following is checked by a rule-based <code>EvalCase</code> in <code>src/evals/evaluator.py</code>?</p>
+            <div class="quiz-options">
+              <button class="quiz-option" type="button" data-option="a"><span class="quiz-option-key">a</span><span>Browser font rendering speed.</span></button>
+              <button class="quiz-option" type="button" data-option="b"><span class="quiz-option-key">b</span><span>Git commit message formatting.</span></button>
+              <button class="quiz-option" type="button" data-option="c"><span class="quiz-option-key">c</span><span>Expected tool calls, required substrings, and optional latency budgets.</span></button>
+            </div>
+            <div class="quiz-feedback"></div>
+          </div>
+
+          <div class="quiz-card" data-quiz="ch10-q3" data-answer="b" data-explanation="Running python -m src.evals.cli executes the dataset against your configured model/engine and reports an EvalSuiteResult pass rate.">
+            <p class="quiz-question">3. What command runs the automated evaluation harness from the terminal?</p>
+            <div class="quiz-options">
+              <button class="quiz-option" type="button" data-option="a"><span class="quiz-option-key">a</span><span><code>uvicorn src.evals.dataset:app</code></span></button>
+              <button class="quiz-option" type="button" data-option="b"><span class="quiz-option-key">b</span><span><code>python -m src.evals.cli</code></span></button>
+              <button class="quiz-option" type="button" data-option="c"><span class="quiz-option-key">c</span><span><code>chromadb eval --all</code></span></button>
+            </div>
+            <div class="quiz-feedback"></div>
+          </div>
+        </section>
+
+        <div class="completion-bar">
+          <label class="completion-label">
+            <input type="checkbox" data-complete-chapter="10" />
+            <span>Mark Chapter 10 complete</span>
+          </label>
+          <span class="completion-hint">Next: compare our from-scratch loop against LangGraph and PydanticAI.</span>
+        </div>
+
+        <nav class="chapter-nav" aria-label="Chapter pagination">
+          <a class="chapter-nav-card" href="09-multi-agent-workflows.html">
+            <span class="chapter-nav-dir">← Previous</span>
+            <span class="chapter-nav-title">Chapter 09: Multi-Agent Workflows</span>
+          </a>
+          <a class="chapter-nav-card next" href="11-framework-comparison.html">
+            <span class="chapter-nav-dir">Next →</span>
+            <span class="chapter-nav-title">Chapter 11: Framework Comparison</span>
+          </a>
+        </nav>
+
+        <footer class="page-footer">
+          <span>AI Agent Builder · Chapter 10</span>
+          <a href="/">Open Chat UI →</a>
+        </footer>
+      </div>
+    </main>
+  </div>
+
+  <script src="../assets/app.js"></script>
+</body>
+</html>

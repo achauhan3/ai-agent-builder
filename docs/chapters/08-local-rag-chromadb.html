@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chapter 08: Local RAG &amp; ChromaDB — AI Agent Builder</title>
+  <link rel="stylesheet" href="../assets/style.css" />
+</head>
+<body>
+  <header class="mobile-header">
+    <div class="mobile-header-left">
+      <button class="icon-btn" type="button" data-sidebar-toggle aria-label="Toggle navigation" aria-expanded="false">☰</button>
+      <a class="mobile-brand" href="../index.html">AI Agent Builder</a>
+    </div>
+    <button class="theme-toggle" type="button" data-theme-toggle aria-label="Switch theme">
+      <span class="theme-icon">☾</span>
+      <span class="theme-label">Dark</span>
+    </button>
+  </header>
+
+  <div class="sidebar-backdrop"></div>
+
+  <div class="layout">
+    <aside class="sidebar" aria-label="Course navigation">
+      <div class="sidebar-header">
+        <a class="brand" href="../index.html">
+          <span class="brand-icon">A</span>
+          <span>
+            AI Agent Builder
+            <span class="brand-sub">v1 + v2 Capstone Portal</span>
+          </span>
+        </a>
+      </div>
+
+      <div class="sidebar-progress">
+        <div class="progress-header">
+          <span>Course Progress</span>
+          <span class="progress-count" data-progress-count>0 / 11</span>
+        </div>
+        <div class="progress-track">
+          <div class="progress-fill" data-progress-fill></div>
+        </div>
+      </div>
+
+      <nav class="sidebar-nav">
+        <div class="nav-label">Start Here</div>
+        <a class="nav-link" href="../index.html">
+          <span class="nav-num">⌂</span>
+          <span class="nav-title">Overview &amp; Setup</span>
+        </a>
+
+        <div class="nav-label">v1 · Core Agent</div>
+        <a class="nav-link" href="01-foundations.html" data-chapter="01">
+          <span class="nav-num">01</span>
+          <span class="nav-title">Agent Foundations &amp; Config</span>
+        </a>
+        <a class="nav-link" href="02-llm-provider.html" data-chapter="02">
+          <span class="nav-num">02</span>
+          <span class="nav-title">Multi-Model LLM &amp; Memory</span>
+        </a>
+        <a class="nav-link" href="03-tools-and-schemas.html" data-chapter="03">
+          <span class="nav-num">03</span>
+          <span class="nav-title">Tools &amp; JSON Schemas</span>
+        </a>
+        <a class="nav-link" href="04-agent-loop-and-guardrails.html" data-chapter="04">
+          <span class="nav-num">04</span>
+          <span class="nav-title">Agent Loop &amp; Guardrails</span>
+        </a>
+        <a class="nav-link" href="05-web-ui-and-streaming.html" data-chapter="05">
+          <span class="nav-num">05</span>
+          <span class="nav-title">Web UI &amp; SSE Streaming</span>
+        </a>
+        <a class="nav-link" href="06-testing-and-next-steps.html" data-chapter="06">
+          <span class="nav-num">06</span>
+          <span class="nav-title">Testing &amp; Next Steps</span>
+        </a>
+
+        <div class="nav-label">v2 · Production Capstone</div>
+        <a class="nav-link" href="07-persistent-memory-and-notes.html" data-chapter="07">
+          <span class="nav-num">07</span>
+          <span class="nav-title">Persistent Memory &amp; Notes</span>
+        </a>
+        <a class="nav-link active" href="08-local-rag-chromadb.html" data-chapter="08">
+          <span class="nav-num">08</span>
+          <span class="nav-title">Local RAG &amp; ChromaDB</span>
+        </a>
+        <a class="nav-link" href="09-multi-agent-workflows.html" data-chapter="09">
+          <span class="nav-num">09</span>
+          <span class="nav-title">Multi-Agent Workflows</span>
+        </a>
+        <a class="nav-link" href="10-tracing-and-evals.html" data-chapter="10">
+          <span class="nav-num">10</span>
+          <span class="nav-title">Tracing &amp; Automated Evals</span>
+        </a>
+        <a class="nav-link" href="11-framework-comparison.html" data-chapter="11">
+          <span class="nav-num">11</span>
+          <span class="nav-title">Framework Comparison</span>
+        </a>
+      </nav>
+
+      <div class="sidebar-footer">
+        <a class="sidebar-chat-link" href="/">← Chat UI</a>
+        <button class="theme-toggle" type="button" data-theme-toggle aria-label="Switch theme">
+          <span class="theme-icon">☾</span>
+          <span class="theme-label">Dark</span>
+        </button>
+      </div>
+    </aside>
+
+    <main class="main">
+      <div class="content">
+        <div class="breadcrumb">
+          <a href="../index.html">Portal</a>
+          <span>/</span>
+          <span>Chapter 08</span>
+        </div>
+
+        <span class="chapter-badge">Chapter 08 · v2 Retrieval-Augmented Generation</span>
+        <h1>Local File RAG with Embeddings &amp; ChromaDB</h1>
+        <p class="lead">
+          Web search covers public knowledge — but what about your own PDFs, Markdown notes, and TXT reports? Build a completely local Retrieval-Augmented Generation (RAG) pipeline using <code>pypdf</code>, overlapping chunking, <code>all-MiniLM-L6-v2</code> embeddings, and <strong>ChromaDB</strong>.
+        </p>
+
+        <div class="meta-pills">
+          <span class="meta-pill">⏱ ~16 min read</span>
+          <span class="meta-pill">📁 <code>src/rag/</code></span>
+          <span class="meta-pill">🔎 <code>ChromaDB</code> + <code>sentence-transformers</code></span>
+        </div>
+
+        <h2>The Two-Phase RAG Pipeline</h2>
+        <p>
+          Every RAG system splits into two independent pipelines: an offline <strong>Ingestion</strong> pipeline that prepares your files once, and an online <strong>Retrieval</strong> pipeline that runs whenever the agent calls <code>search_documents</code>.
+        </p>
+
+        <div class="diagram-card">
+          <svg viewBox="0 0 780 280" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="RAG ingestion and retrieval pipeline diagram">
+            <defs>
+              <marker id="rag-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#4f46e5"/>
+              </marker>
+              <marker id="rag-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#059669"/>
+              </marker>
+            </defs>
+
+            <!-- Phase 1 label -->
+            <text x="20" y="28" font-size="11" font-weight="700" fill="var(--accent)" letter-spacing="0.06em">PHASE 1 · INGESTION (src/rag/ingestion.py)</text>
+
+            <rect x="20" y="42" width="145" height="72" rx="8" fill="var(--surface-elevated)" stroke="var(--accent)" stroke-width="1.6"/>
+            <text x="92" y="72" text-anchor="middle" font-size="12" font-weight="700" fill="var(--text)">Local Files</text>
+            <text x="92" y="92" text-anchor="middle" font-size="10.5" fill="var(--text-muted)">.pdf · .md · .txt (pypdf)</text>
+
+            <rect x="205" y="42" width="160" height="72" rx="8" fill="var(--surface-elevated)" stroke="var(--accent)" stroke-width="1.6"/>
+            <text x="285" y="72" text-anchor="middle" font-size="12" font-weight="700" fill="var(--text)">Chunk + Overlap</text>
+            <text x="285" y="92" text-anchor="middle" font-size="10.5" fill="var(--text-muted)">e.g. 800 chars, 120 overlap</text>
+
+            <rect x="405" y="42" width="165" height="72" rx="8" fill="var(--surface-elevated)" stroke="#7c3aed" stroke-width="1.6"/>
+            <text x="487" y="72" text-anchor="middle" font-size="12" font-weight="700" fill="var(--text)">Embed Vectors</text>
+            <text x="487" y="92" text-anchor="middle" font-size="10.5" fill="var(--text-muted)">all-MiniLM-L6-v2 (384-d)</text>
+
+            <rect x="610" y="42" width="150" height="196" rx="10" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="2"/>
+            <text x="685" y="114" text-anchor="middle" font-size="13" font-weight="700" fill="var(--accent)">ChromaDB</text>
+            <text x="685" y="135" text-anchor="middle" font-size="10.5" fill="var(--text-secondary)">PersistentClient</text>
+            <text x="685" y="155" text-anchor="middle" font-size="10" fill="var(--text-muted)">hnsw:space = cosine</text>
+            <text x="685" y="175" text-anchor="middle" font-size="10" fill="var(--text-muted)">text + metadata + vec</text>
+
+            <line x1="165" y1="78" x2="203" y2="78" stroke="#4f46e5" stroke-width="1.8" marker-end="url(#rag-arrow)"/>
+            <line x1="365" y1="78" x2="403" y2="78" stroke="#4f46e5" stroke-width="1.8" marker-end="url(#rag-arrow)"/>
+            <line x1="570" y1="78" x2="608" y2="78" stroke="#4f46e5" stroke-width="1.8" marker-end="url(#rag-arrow)"/>
+
+            <!-- Phase 2 label -->
+            <text x="20" y="154" font-size="11" font-weight="700" fill="#059669" letter-spacing="0.06em">PHASE 2 · RETRIEVAL (src/rag/vector_store.py)</text>
+
+            <rect x="20" y="168" width="145" height="70" rx="8" fill="var(--surface-elevated)" stroke="#059669" stroke-width="1.6"/>
+            <text x="92" y="198" text-anchor="middle" font-size="12" font-weight="700" fill="var(--text)">Agent Tool Call</text>
+            <text x="92" y="218" text-anchor="middle" font-size="10.5" fill="var(--text-muted)">search_documents(q)</text>
+
+            <rect x="205" y="168" width="160" height="70" rx="8" fill="var(--surface-elevated)" stroke="#7c3aed" stroke-width="1.6"/>
+            <text x="285" y="198" text-anchor="middle" font-size="12" font-weight="700" fill="var(--text)">Embed Query</text>
+            <text x="285" y="218" text-anchor="middle" font-size="10.5" fill="var(--text-muted)">Same MiniLM model</text>
+
+            <rect x="405" y="168" width="165" height="70" rx="8" fill="var(--success-soft)" stroke="#059669" stroke-width="1.6"/>
+            <text x="487" y="198" text-anchor="middle" font-size="12" font-weight="700" fill="var(--text)">Top-K Passages</text>
+            <text x="487" y="218" text-anchor="middle" font-size="10.5" fill="var(--text-muted)">Source + score citations</text>
+
+            <line x1="165" y1="203" x2="203" y2="203" stroke="#059669" stroke-width="1.8" marker-end="url(#rag-green)"/>
+            <line x1="365" y1="203" x2="608" y2="203" stroke="#059669" stroke-width="1.8" stroke-dasharray="4 3" marker-end="url(#rag-green)"/>
+            <line x1="610" y1="220" x2="572" y2="220" stroke="#059669" stroke-width="1.8" marker-end="url(#rag-green)"/>
+          </svg>
+          <div class="diagram-caption">Figure 8.1 — Offline ingestion loads, chunks, embeds, and indexes files into ChromaDB; online retrieval embeds the tool query using the exact same model for cosine similarity search.</div>
+        </div>
+
+        <h2>Loading &amp; Chunking with Overlap (<code>src/rag/ingestion.py</code>)</h2>
+        <p>
+          Large documents exceed prompt limits and dilute semantic similarity. Splitting text into fixed-size chunks with a small <strong>overlap</strong> prevents a key sentence from being cut awkwardly in half across two chunk boundaries.
+        </p>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span class="code-filename">src/rag/ingestion.py (annotated walkthrough) <span class="code-lang">python</span></span>
+          </div>
+          <pre><code><span class="kw">from</span> pathlib <span class="kw">import</span> <span class="type">Path</span>
+<span class="kw">from</span> pypdf <span class="kw">import</span> <span class="type">PdfReader</span>
+
+
+<span class="kw">def</span> <span class="fn">load_text</span>(path: <span class="type">Path</span>) -> <span class="type">str</span>:
+    <span class="str">"""Extract plain text from .pdf, .md, or .txt files."""</span>
+    suffix = path.suffix.lower()
+    <span class="kw">if</span> suffix == <span class="str">".pdf"</span>:
+        reader = <span class="type">PdfReader</span>(<span class="type">str</span>(path))
+        <span class="kw">return</span> <span class="str">"\n\n"</span>.join(page.extract_text() <span class="kw">or</span> <span class="str">""</span> <span class="kw">for</span> page <span class="kw">in</span> reader.pages)
+    <span class="kw">if</span> suffix <span class="kw">in</span> {<span class="str">".md"</span>, <span class="str">".txt"</span>}:
+        <span class="kw">return</span> path.read_text(encoding=<span class="str">"utf-8"</span>, errors=<span class="str">"ignore"</span>)
+    <span class="kw">raise</span> <span class="type">ValueError</span>(f<span class="str">"Unsupported file type: {suffix}"</span>)
+
+
+<span class="kw">def</span> <span class="fn">chunk_text</span>(text: <span class="type">str</span>, chunk_size: <span class="type">int</span> = <span class="num">800</span>, overlap: <span class="type">int</span> = <span class="num">120</span>) -> <span class="type">list</span>[<span class="type">str</span>]:
+    <span class="str">"""Slice text into overlapping windows so context isn't lost at boundaries."""</span>
+    cleaned = <span class="str">" "</span>.join(text.split())
+    <span class="kw">if not</span> cleaned:
+        <span class="kw">return</span> []
+    chunks: <span class="type">list</span>[<span class="type">str</span>] = []
+    step = <span class="fn">max</span>(<span class="num">1</span>, chunk_size - overlap)
+    <span class="kw">for</span> start <span class="kw">in</span> <span class="fn">range</span>(<span class="num">0</span>, <span class="fn">len</span>(cleaned), step):
+        chunks.append(cleaned[start : start + chunk_size])
+        <span class="kw">if</span> start + chunk_size >= <span class="fn">len</span>(cleaned):
+            <span class="kw">break</span>
+    <span class="kw">return</span> chunks</code></pre>
+        </div>
+
+        <h2>Embeddings &amp; ChromaDB Vector Store (<code>src/rag/vector_store.py</code>)</h2>
+        <p>
+          We use <code>sentence-transformers</code> with <code>all-MiniLM-L6-v2</code> — a compact, fast, local 384-dimensional embedding model — and store vectors on disk with ChromaDB's <code>PersistentClient</code> configured for <strong>cosine similarity</strong> (<code>hnsw:space: "cosine"</code>).
+        </p>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span class="code-filename">src/rag/vector_store.py (annotated walkthrough) <span class="code-lang">python</span></span>
+          </div>
+          <pre><code><span class="kw">import</span> chromadb
+<span class="kw">from</span> sentence_transformers <span class="kw">import</span> <span class="type">SentenceTransformer</span>
+
+
+<span class="kw">class</span> <span class="type">LocalVectorStore</span>:
+    <span class="str">"""Persistent ChromaDB wrapper using local MiniLM embeddings."""</span>
+
+    <span class="kw">def</span> <span class="fn">__init__</span>(<span class="kw">self</span>, persist_dir: <span class="type">str</span> = <span class="str">"data/chroma"</span>, model_name: <span class="type">str</span> = <span class="str">"all-MiniLM-L6-v2"</span>) -> <span class="kw">None</span>:
+        <span class="kw">self</span>.client = chromadb.PersistentClient(path=persist_dir)
+        <span class="kw">self</span>.collection = <span class="kw">self</span>.client.get_or_create_collection(
+            name=<span class="str">"local_docs"</span>,
+            metadata={<span class="str">"hnsw:space"</span>: <span class="str">"cosine"</span>},
+        )
+        <span class="kw">self</span>.embedder = <span class="type">SentenceTransformer</span>(model_name)
+
+    <span class="kw">def</span> <span class="fn">add_chunks</span>(<span class="kw">self</span>, ids: <span class="type">list</span>[<span class="type">str</span>], texts: <span class="type">list</span>[<span class="type">str</span>], metadatas: <span class="type">list</span>[<span class="type">dict</span>]) -> <span class="kw">None</span>:
+        embeddings = <span class="kw">self</span>.embedder.encode(texts, normalize_embeddings=<span class="kw">True</span>).tolist()
+        <span class="kw">self</span>.collection.upsert(ids=ids, documents=texts, embeddings=embeddings, metadatas=metadatas)
+
+    <span class="kw">def</span> <span class="fn">query</span>(<span class="kw">self</span>, query_text: <span class="type">str</span>, top_k: <span class="type">int</span> = <span class="num">4</span>) -> <span class="type">list</span>[<span class="type">dict</span>]:
+        q_vec = <span class="kw">self</span>.embedder.encode([query_text], normalize_embeddings=<span class="kw">True</span>).tolist()
+        res = <span class="kw">self</span>.collection.query(query_embeddings=q_vec, n_results=top_k)
+        <span class="kw">return</span> [
+            {<span class="str">"text"</span>: doc, <span class="str">"metadata"</span>: meta, <span class="str">"distance"</span>: dist}
+            <span class="kw">for</span> doc, meta, dist <span class="kw">in</span> <span class="fn">zip</span>(res[<span class="str">"documents"</span>][<span class="num">0</span>], res[<span class="str">"metadatas"</span>][<span class="num">0</span>], res[<span class="str">"distances"</span>][<span class="num">0</span>])
+        ]</code></pre>
+        </div>
+
+        <div class="callout try-it">
+          <div class="callout-title">Exposing RAG to the Agent: <code>search_documents</code></div>
+          <p>
+            Just like <code>search_web</code>, we register <code>search_documents(query: str, top_k: int = 4)</code> with <code>@registry.register()</code>. The agent now autonomously decides whether to query your local private docs, search the public web, or combine both in one answer with citations.
+          </p>
+        </div>
+
+        <section class="quiz-section" aria-label="Chapter 08 Quiz">
+          <div class="quiz-header">
+            <h2>Check Your Understanding</h2>
+            <span class="quiz-score">Score: 0 / 3</span>
+          </div>
+
+          <div class="quiz-card" data-quiz="ch08-q1" data-answer="a" data-explanation="Overlapping chunks preserve sentences and concepts that span across chunk boundaries so retrieval doesn't miss half an idea.">
+            <p class="quiz-question">1. Why does <code>chunk_text()</code> use a non-zero <code>overlap</code> (e.g., 120 characters) between consecutive chunks?</p>
+            <div class="quiz-options">
+              <button class="quiz-option" type="button" data-option="a"><span class="quiz-option-key">a</span><span>To preserve meaning when key sentences fall across a chunk boundary.</span></button>
+              <button class="quiz-option" type="button" data-option="b"><span class="quiz-option-key">b</span><span>To make the vector database intentionally duplicate every document 10x.</span></button>
+              <button class="quiz-option" type="button" data-option="c"><span class="quiz-option-key">c</span><span>Because ChromaDB rejects chunks that don't share characters.</span></button>
+            </div>
+            <div class="quiz-feedback"></div>
+          </div>
+
+          <div class="quiz-card" data-quiz="ch08-q2" data-answer="c" data-explanation="Embeddings only share a meaningful vector space when both documents and queries are encoded by the exact same model (e.g., all-MiniLM-L6-v2).">
+            <p class="quiz-question">2. Why must query embedding use the exact same model (<code>all-MiniLM-L6-v2</code>) used during ingestion?</p>
+            <div class="quiz-options">
+              <button class="quiz-option" type="button" data-option="a"><span class="quiz-option-key">a</span><span>Because Python only allows importing one class per file.</span></button>
+              <button class="quiz-option" type="button" data-option="b"><span class="quiz-option-key">b</span><span>Because <code>pypdf</code> requires it to open PDF headers.</span></button>
+              <button class="quiz-option" type="button" data-option="c"><span class="quiz-option-key">c</span><span>Because cosine similarity is only meaningful when query and document vectors live in the same embedding space.</span></button>
+            </div>
+            <div class="quiz-feedback"></div>
+          </div>
+
+          <div class="quiz-card" data-quiz="ch08-q3" data-answer="b" data-explanation="chromadb.PersistentClient writes the collection and HNSW index to disk so indexed documents survive server restarts.">
+            <p class="quiz-question">3. What advantage does <code>chromadb.PersistentClient(path=...)</code> have over an in-memory client?</p>
+            <div class="quiz-options">
+              <button class="quiz-option" type="button" data-option="a"><span class="quiz-option-key">a</span><span>It eliminates the need to chunk text before embedding.</span></button>
+              <button class="quiz-option" type="button" data-option="b"><span class="quiz-option-key">b</span><span>It persists vectors and metadata on disk across restarts so you don't re-embed everything every time.</span></button>
+              <button class="quiz-option" type="button" data-option="c"><span class="quiz-option-key">c</span><span>It automatically sends your local PDFs to OpenAI for indexing.</span></button>
+            </div>
+            <div class="quiz-feedback"></div>
+          </div>
+        </section>
+
+        <div class="completion-bar">
+          <label class="completion-label">
+            <input type="checkbox" data-complete-chapter="08" />
+            <span>Mark Chapter 08 complete</span>
+          </label>
+          <span class="completion-hint">Next: coordinate specialized agents in a Planner → Researcher → Writer pipeline.</span>
+        </div>
+
+        <nav class="chapter-nav" aria-label="Chapter pagination">
+          <a class="chapter-nav-card" href="07-persistent-memory-and-notes.html">
+            <span class="chapter-nav-dir">← Previous</span>
+            <span class="chapter-nav-title">Chapter 07: Persistent Memory &amp; Notes</span>
+          </a>
+          <a class="chapter-nav-card next" href="09-multi-agent-workflows.html">
+            <span class="chapter-nav-dir">Next →</span>
+            <span class="chapter-nav-title">Chapter 09: Multi-Agent Workflows</span>
+          </a>
+        </nav>
+
+        <footer class="page-footer">
+          <span>AI Agent Builder · Chapter 08</span>
+          <a href="/">Open Chat UI →</a>
+        </footer>
+      </div>
+    </main>
+  </div>
+
+  <script src="../assets/app.js"></script>
+</body>
+</html>

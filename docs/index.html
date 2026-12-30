@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AI Agent Builder — Interactive Capstone Learning Portal</title>
+  <title>AI Agent Builder — v1 + v2 Capstone Learning Portal</title>
   <link rel="stylesheet" href="assets/style.css" />
 </head>
 <body>
@@ -27,7 +27,7 @@
           <span class="brand-icon">A</span>
           <span>
             AI Agent Builder
-            <span class="brand-sub">Capstone Learning Portal</span>
+            <span class="brand-sub">v1 + v2 Capstone Portal</span>
           </span>
         </a>
       </div>
@@ -35,7 +35,7 @@
       <div class="sidebar-progress">
         <div class="progress-header">
           <span>Course Progress</span>
-          <span class="progress-count" data-progress-count>0 / 6</span>
+          <span class="progress-count" data-progress-count>0 / 11</span>
         </div>
         <div class="progress-track">
           <div class="progress-fill" data-progress-fill></div>
@@ -49,7 +49,7 @@
           <span class="nav-title">Overview &amp; Setup</span>
         </a>
 
-        <div class="nav-label">Chapters</div>
+        <div class="nav-label">v1 · Core Agent</div>
         <a class="nav-link" href="chapters/01-foundations.html" data-chapter="01">
           <span class="nav-num">01</span>
           <span class="nav-title">Agent Foundations &amp; Config</span>
@@ -74,6 +74,28 @@
           <span class="nav-num">06</span>
           <span class="nav-title">Testing &amp; Next Steps</span>
         </a>
+
+        <div class="nav-label">v2 · Production Capstone</div>
+        <a class="nav-link" href="chapters/07-persistent-memory-and-notes.html" data-chapter="07">
+          <span class="nav-num">07</span>
+          <span class="nav-title">Persistent Memory &amp; Notes</span>
+        </a>
+        <a class="nav-link" href="chapters/08-local-rag-chromadb.html" data-chapter="08">
+          <span class="nav-num">08</span>
+          <span class="nav-title">Local RAG &amp; ChromaDB</span>
+        </a>
+        <a class="nav-link" href="chapters/09-multi-agent-workflows.html" data-chapter="09">
+          <span class="nav-num">09</span>
+          <span class="nav-title">Multi-Agent Workflows</span>
+        </a>
+        <a class="nav-link" href="chapters/10-tracing-and-evals.html" data-chapter="10">
+          <span class="nav-num">10</span>
+          <span class="nav-title">Tracing &amp; Automated Evals</span>
+        </a>
+        <a class="nav-link" href="chapters/11-framework-comparison.html" data-chapter="11">
+          <span class="nav-num">11</span>
+          <span class="nav-title">Framework Comparison</span>
+        </a>
       </nav>
 
       <div class="sidebar-footer">
@@ -88,13 +110,14 @@
     <main class="main">
       <div class="content">
         <section class="hero">
-          <span class="chapter-badge">Hands-On Capstone Guide</span>
+          <span class="chapter-badge">v1 + v2 Capstone Guide</span>
           <h1>Local-First Multi-Model Research Agent with LM Studio</h1>
           <p class="lead">
-            Build a real, streaming AI research agent from scratch in Python — no hidden frameworks, no mandatory cloud API keys. Understand every line of code from Pydantic configuration and OpenAI-compatible tool calling to Server-Sent Events and deterministic unit testing.
+            Build a production-grade, streaming AI research agent from scratch in Python — starting with the core v1 ReAct loop and expanding in v2 to persistent SQLite memory, local ChromaDB RAG, multi-agent orchestration, tracing &amp; automated evals, and side-by-side comparisons with LangGraph and PydanticAI.
           </p>
           <div class="hero-actions">
             <a class="btn btn-primary" href="chapters/01-foundations.html">Start Chapter 01 →</a>
+            <a class="btn btn-secondary" href="chapters/07-persistent-memory-and-notes.html">Jump to v2 (Ch. 07)</a>
             <a class="btn btn-secondary" href="/">Open Chat UI</a>
           </div>
         </section>
@@ -102,23 +125,23 @@
         <div class="stats-grid">
           <div class="stat-card">
             <div class="stat-label">Core Engine</div>
-            <div class="stat-value">From Scratch</div>
-            <div class="stat-desc">Pure Python async ReAct loop</div>
+            <div class="stat-value">From Scratch + Adapters</div>
+            <div class="stat-desc">Pure Python, LangGraph &amp; PydanticAI</div>
           </div>
           <div class="stat-card">
-            <div class="stat-label">Default Model</div>
-            <div class="stat-value">LM Studio</div>
-            <div class="stat-desc">Local-first, zero vendor lock-in</div>
+            <div class="stat-label">Memory &amp; RAG</div>
+            <div class="stat-value">SQLite + ChromaDB</div>
+            <div class="stat-desc">Persistent sessions, notes &amp; vectors</div>
           </div>
           <div class="stat-card">
-            <div class="stat-label">Research Tools</div>
-            <div class="stat-value">Free Web Search</div>
-            <div class="stat-desc">DuckDuckGo + clean extraction</div>
+            <div class="stat-label">Observability</div>
+            <div class="stat-value">Tracing &amp; Evals</div>
+            <div class="stat-desc">Event logs, latency &amp; CLI harness</div>
           </div>
           <div class="stat-card">
             <div class="stat-label">Curriculum</div>
-            <div class="stat-value">6 Chapters</div>
-            <div class="stat-desc">Diagrams, code &amp; 18 quiz checks</div>
+            <div class="stat-value">11 Chapters</div>
+            <div class="stat-desc">v1 + v2 diagrams &amp; 33 quiz checks</div>
           </div>
         </div>
 
@@ -235,8 +258,9 @@ uvicorn src.server:app --reload --host 127.0.0.1 --port 8000</code></pre>
         </div>
 
         <h2>Course Roadmap</h2>
-        <p>Work through the 6 chapters in order. Check off each chapter as you finish it — your progress is saved locally in your browser via <code>localStorage</code>.</p>
+        <p>Work through all 11 chapters in order — <strong>v1 (Chapters 01–06)</strong> builds the core streaming agent from scratch, and <strong>v2 (Chapters 07–11)</strong> layers on persistent memory, local RAG, multi-agent orchestration, observability, and framework comparisons. Progress is saved locally in your browser via <code>localStorage</code>.</p>
 
+        <h3>v1 · Core Agent (From Scratch)</h3>
         <div class="roadmap-grid">
           <a class="roadmap-card" href="chapters/01-foundations.html" data-chapter="01">
             <div class="roadmap-card-top">
@@ -294,13 +318,66 @@ uvicorn src.server:app --reload --host 127.0.0.1 --port 8000</code></pre>
               <span class="roadmap-status">Not started</span>
             </div>
             <h3>Testing &amp; Next Steps</h3>
-            <p>Testing non-deterministic agents with mocked LLMs, LM Studio troubleshooting, and a roadmap to SQLite memory, RAG, and multi-agent workflows.</p>
+            <p>Testing non-deterministic agents with mocked LLMs, LM Studio troubleshooting, and the bridge from v1 into our v2 capstone modules.</p>
+            <span class="roadmap-cta">Start chapter →</span>
+          </a>
+        </div>
+
+        <h3>v2 · Production Capstone Extensions</h3>
+        <div class="roadmap-grid">
+          <a class="roadmap-card" href="chapters/07-persistent-memory-and-notes.html" data-chapter="07">
+            <div class="roadmap-card-top">
+              <span class="roadmap-num">Chapter 07</span>
+              <span class="roadmap-status">Not started</span>
+            </div>
+            <h3>Persistent Memory &amp; Notes</h3>
+            <p><code>SQLiteMemory(BaseMemory)</code>, session management across restarts, structured <code>NotesStore</code>, and note tools (<code>save_note</code>, <code>search_notes</code>, <code>list_notes</code>).</p>
+            <span class="roadmap-cta">Start chapter →</span>
+          </a>
+
+          <a class="roadmap-card" href="chapters/08-local-rag-chromadb.html" data-chapter="08">
+            <div class="roadmap-card-top">
+              <span class="roadmap-num">Chapter 08</span>
+              <span class="roadmap-status">Not started</span>
+            </div>
+            <h3>Local RAG &amp; ChromaDB</h3>
+            <p>PDF/MD/TXT loading with <code>pypdf</code>, overlapping chunking, <code>all-MiniLM-L6-v2</code> embeddings, ChromaDB <code>PersistentClient</code>, and <code>search_documents</code>.</p>
+            <span class="roadmap-cta">Start chapter →</span>
+          </a>
+
+          <a class="roadmap-card" href="chapters/09-multi-agent-workflows.html" data-chapter="09">
+            <div class="roadmap-card-top">
+              <span class="roadmap-num">Chapter 09</span>
+              <span class="roadmap-status">Not started</span>
+            </div>
+            <h3>Multi-Agent Workflows</h3>
+            <p><code>MultiAgentOrchestrator</code> running <strong>Planner → Researcher → Writer</strong> handoffs with role-tagged <code>AgentEvent</code> streaming and trade-off analysis.</p>
+            <span class="roadmap-cta">Start chapter →</span>
+          </a>
+
+          <a class="roadmap-card" href="chapters/10-tracing-and-evals.html" data-chapter="10">
+            <div class="roadmap-card-top">
+              <span class="roadmap-num">Chapter 10</span>
+              <span class="roadmap-status">Not started</span>
+            </div>
+            <h3>Tracing &amp; Automated Evals</h3>
+            <p><code>TraceStore</code> and <code>trace_stream()</code> observability, rule-based <code>EvalCase</code> scoring, <code>dataset.json</code>, and running <code>python -m src.evals.cli</code>.</p>
+            <span class="roadmap-cta">Start chapter →</span>
+          </a>
+
+          <a class="roadmap-card" href="chapters/11-framework-comparison.html" data-chapter="11">
+            <div class="roadmap-card-top">
+              <span class="roadmap-num">Chapter 11</span>
+              <span class="roadmap-status">Not started</span>
+            </div>
+            <h3>Framework Comparison</h3>
+            <p>Comparing our from-scratch loop against <strong>LangGraph</strong> and <strong>PydanticAI</strong> behind a unified <code>AgentEngine</code> adapter and factory.</p>
             <span class="roadmap-cta">Start chapter →</span>
           </a>
         </div>
 
         <footer class="page-footer">
-          <span>AI Agent Builder · Local-First Research Agent Capstone</span>
+          <span>AI Agent Builder · v1 + v2 Local-First Research Agent Capstone</span>
           <span>Served statically from <code>docs/</code> or via FastAPI at <code>/learn/</code></span>
         </footer>
       </div>

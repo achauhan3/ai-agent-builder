@@ -10,7 +10,7 @@
   const THEME_KEY = "agent-portal-theme";
   const COMPLETED_KEY = "agent-portal-completed";
   const CHECKLIST_KEY = "agent-portal-checklist";
-  const TOTAL_CHAPTERS = 6;
+  const TOTAL_CHAPTERS = 11;
 
   /* ------------------------------------------------------------------
      Safe localStorage helpers (handles restricted file:// contexts)

@@ -1,0 +1,47 @@
+[
+  {
+    "id": "web_research_citations",
+    "prompt": "Research the latest stable Python 3.13 release highlights and summarize the key features with clickable source citations.",
+    "expected_keywords": ["Python", "3.13"],
+    "expected_tools": ["web_search"],
+    "require_citations": true,
+    "max_steps": 5,
+    "tags": ["research", "web", "citations"]
+  },
+  {
+    "id": "compare_python_libraries",
+    "prompt": "Compare FastAPI and Flask for building modern Python APIs. Cover performance, async support, validation, and typical use cases with source links.",
+    "expected_keywords": ["FastAPI", "Flask", "async"],
+    "expected_tools": ["web_search"],
+    "require_citations": true,
+    "max_steps": 5,
+    "tags": ["comparison", "python", "citations"]
+  },
+  {
+    "id": "structured_concept_summary",
+    "prompt": "Summarize Retrieval-Augmented Generation (RAG) using clear Markdown headings and bullet points covering chunking, embeddings, retrieval, and grounding.",
+    "expected_keywords": ["chunking", "embeddings", "retrieval"],
+    "expected_tools": [],
+    "require_citations": false,
+    "max_steps": 3,
+    "tags": ["summary", "structure", "rag"]
+  },
+  {
+    "id": "save_research_note",
+    "prompt": "Save a concise research note titled 'agent_evals_checklist' listing three best practices for evaluating AI agents.",
+    "expected_keywords": ["saved", "agent_evals_checklist"],
+    "expected_tools": ["save_note"],
+    "require_citations": false,
+    "max_steps": 4,
+    "tags": ["tools", "notes", "productivity"]
+  },
+  {
+    "id": "query_local_knowledge",
+    "prompt": "Search the local knowledge base for architecture details about this project's agent engines and summarize what you find.",
+    "expected_keywords": ["engine"],
+    "expected_tools": ["search_knowledge"],
+    "require_citations": false,
+    "max_steps": 4,
+    "tags": ["rag", "knowledge_base", "local"]
+  }
+]

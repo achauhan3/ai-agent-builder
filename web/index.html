@@ -37,12 +37,39 @@
       </div>
 
       <div class="header-right">
+        <label class="engine-picker" title="Select agent engine">
+          <span class="sr-only">Engine</span>
+          <select id="engine-select" aria-label="Select agent engine">
+            <option value="scratch">Scratch</option>
+            <option value="multi_agent">Multi-Agent</option>
+            <option value="langgraph">LangGraph</option>
+            <option value="pydantic_ai">PydanticAI</option>
+          </select>
+        </label>
+
         <label class="model-picker" title="Select model">
           <span class="sr-only">Model</span>
           <select id="model-select" aria-label="Select LLM model" disabled>
             <option value="">Loading models…</option>
           </select>
         </label>
+
+        <button
+          id="workspace-toggle-btn"
+          class="btn btn-secondary workspace-toggle-btn"
+          type="button"
+          title="Open Workspace (Sessions, Notes, Knowledge, Traces)"
+          aria-expanded="false"
+          aria-controls="workspace-drawer"
+        >
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="3" width="7" height="7" rx="1"></rect>
+            <rect x="14" y="3" width="7" height="7" rx="1"></rect>
+            <rect x="3" y="14" width="7" height="7" rx="1"></rect>
+            <rect x="14" y="14" width="7" height="7" rx="1"></rect>
+          </svg>
+          <span>Workspace</span>
+        </button>
 
         <a class="header-link" href="/learn/" title="Open Learning Portal">
           <span>Learning Portal</span>
@@ -172,6 +199,133 @@
         <span id="session-indicator" class="session-indicator" title="Active session ID"></span>
       </div>
     </footer>
+
+    <!-- Workspace Drawer Backdrop -->
+    <div id="workspace-backdrop" class="workspace-backdrop" hidden></div>
+
+    <!-- Toggleable Workspace Drawer -->
+    <aside
+      id="workspace-drawer"
+      class="workspace-drawer"
+      aria-label="Workspace"
+      aria-hidden="true"
+      hidden
+    >
+      <div class="drawer-header">
+        <div class="drawer-title-group">
+          <h2 class="drawer-title">Workspace</h2>
+          <span class="drawer-subtitle">Sessions, Notes, Knowledge &amp; Traces</span>
+        </div>
+        <button id="workspace-close-btn" class="btn-icon drawer-close-btn" type="button" aria-label="Close workspace">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+
+      <nav class="drawer-tabs" role="tablist" aria-label="Workspace sections">
+        <button class="drawer-tab is-active" type="button" role="tab" data-tab="sessions" aria-selected="true" aria-controls="tab-panel-sessions">Sessions</button>
+        <button class="drawer-tab" type="button" role="tab" data-tab="notes" aria-selected="false" aria-controls="tab-panel-notes">Notes</button>
+        <button class="drawer-tab" type="button" role="tab" data-tab="knowledge" aria-selected="false" aria-controls="tab-panel-knowledge">Knowledge</button>
+        <button class="drawer-tab" type="button" role="tab" data-tab="traces" aria-selected="false" aria-controls="tab-panel-traces">Traces</button>
+      </nav>
+
+      <div class="drawer-body">
+        <!-- Tab 1: Sessions -->
+        <section id="tab-panel-sessions" class="drawer-panel" role="tabpanel" data-panel="sessions">
+          <div class="panel-toolbar">
+            <span class="panel-heading">Saved Sessions</span>
+            <button id="refresh-sessions-btn" class="btn btn-secondary btn-xs" type="button">Refresh</button>
+          </div>
+          <div id="sessions-list" class="drawer-list">
+            <div class="drawer-empty">No saved sessions yet.</div>
+          </div>
+        </section>
+
+        <!-- Tab 2: Notes -->
+        <section id="tab-panel-notes" class="drawer-panel" role="tabpanel" data-panel="notes" hidden>
+          <div class="panel-toolbar">
+            <span class="panel-heading">Research Notes</span>
+            <button id="refresh-notes-btn" class="btn btn-secondary btn-xs" type="button">Refresh</button>
+          </div>
+
+          <div class="panel-search">
+            <input id="notes-search-input" class="drawer-input" type="search" placeholder="Search notes…" aria-label="Search notes" />
+          </div>
+
+          <form id="note-create-form" class="drawer-card note-form" novalidate>
+            <input id="note-title-input" class="drawer-input" type="text" placeholder="Note title" required />
+            <textarea id="note-content-input" class="drawer-textarea" rows="3" placeholder="Write a research note…" required></textarea>
+            <input id="note-tags-input" class="drawer-input" type="text" placeholder="Tags (comma-separated, optional)" />
+            <div class="form-row-end">
+              <button class="btn btn-primary btn-xs" type="submit">Save Note</button>
+            </div>
+          </form>
+
+          <div id="notes-feedback" class="drawer-feedback" hidden></div>
+          <div id="notes-list" class="drawer-list">
+            <div class="drawer-empty">No notes saved yet.</div>
+          </div>
+        </section>
+
+        <!-- Tab 3: Knowledge (RAG) -->
+        <section id="tab-panel-knowledge" class="drawer-panel" role="tabpanel" data-panel="knowledge" hidden>
+          <div class="panel-toolbar">
+            <span class="panel-heading">Knowledge Base (RAG)</span>
+            <button id="refresh-rag-btn" class="btn btn-secondary btn-xs" type="button">Refresh</button>
+          </div>
+
+          <div id="rag-dropzone" class="rag-dropzone" tabindex="0" role="button" aria-label="Upload PDF, Markdown, or text file">
+            <input id="rag-file-input" type="file" accept=".pdf,.md,.txt" hidden />
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+              <polyline points="17 8 12 3 7 8"></polyline>
+              <line x1="12" y1="3" x2="12" y2="15"></line>
+            </svg>
+            <span class="rag-dropzone-title">Drop a file here or click to upload</span>
+            <span class="rag-dropzone-sub">Supports .pdf, .md, and .txt</span>
+          </div>
+
+          <div id="rag-feedback" class="drawer-feedback" hidden></div>
+          <div id="rag-stats" class="rag-stats-bar" hidden></div>
+          <div id="rag-sources-list" class="drawer-list">
+            <div class="drawer-empty">No documents indexed yet.</div>
+          </div>
+        </section>
+
+        <!-- Tab 4: Traces -->
+        <section id="tab-panel-traces" class="drawer-panel" role="tabpanel" data-panel="traces" hidden>
+          <div class="panel-toolbar">
+            <span class="panel-heading">Run Traces</span>
+            <button id="refresh-traces-btn" class="btn btn-secondary btn-xs" type="button">Refresh</button>
+          </div>
+
+          <div id="traces-kpis" class="kpi-grid">
+            <div class="kpi-card">
+              <span class="kpi-label">Total Runs</span>
+              <span id="kpi-total-runs" class="kpi-value">0</span>
+            </div>
+            <div class="kpi-card">
+              <span class="kpi-label">Avg Latency</span>
+              <span id="kpi-avg-latency" class="kpi-value">0 ms</span>
+            </div>
+            <div class="kpi-card">
+              <span class="kpi-label">Total Tokens</span>
+              <span id="kpi-total-tokens" class="kpi-value">0</span>
+            </div>
+            <div class="kpi-card">
+              <span class="kpi-label">Errors</span>
+              <span id="kpi-error-count" class="kpi-value">0</span>
+            </div>
+          </div>
+
+          <div id="traces-list" class="drawer-list">
+            <div class="drawer-empty">No traces recorded yet.</div>
+          </div>
+        </section>
+      </div>
+    </aside>
   </div>
 
   <!-- Markdown + Sanitizer via CDN (app.js includes a safe built-in fallback if offline) -->

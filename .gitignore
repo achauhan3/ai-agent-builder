@@ -21,3 +21,6 @@ build/
 .idea/
 .DS_Store
 *.log
+
+# Local runtime data (SQLite, ChromaDB, uploaded knowledge files)
+data/

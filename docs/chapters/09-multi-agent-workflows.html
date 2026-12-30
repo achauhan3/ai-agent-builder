@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chapter 09: Multi-Agent Workflows — AI Agent Builder</title>
+  <link rel="stylesheet" href="../assets/style.css" />
+</head>
+<body>
+  <header class="mobile-header">
+    <div class="mobile-header-left">
+      <button class="icon-btn" type="button" data-sidebar-toggle aria-label="Toggle navigation" aria-expanded="false">☰</button>
+      <a class="mobile-brand" href="../index.html">AI Agent Builder</a>
+    </div>
+    <button class="theme-toggle" type="button" data-theme-toggle aria-label="Switch theme">
+      <span class="theme-icon">☾</span>
+      <span class="theme-label">Dark</span>
+    </button>
+  </header>
+
+  <div class="sidebar-backdrop"></div>
+
+  <div class="layout">
+    <aside class="sidebar" aria-label="Course navigation">
+      <div class="sidebar-header">
+        <a class="brand" href="../index.html">
+          <span class="brand-icon">A</span>
+          <span>
+            AI Agent Builder
+            <span class="brand-sub">v1 + v2 Capstone Portal</span>
+          </span>
+        </a>
+      </div>
+
+      <div class="sidebar-progress">
+        <div class="progress-header">
+          <span>Course Progress</span>
+          <span class="progress-count" data-progress-count>0 / 11</span>
+        </div>
+        <div class="progress-track">
+          <div class="progress-fill" data-progress-fill></div>
+        </div>
+      </div>
+
+      <nav class="sidebar-nav">
+        <div class="nav-label">Start Here</div>
+        <a class="nav-link" href="../index.html">
+          <span class="nav-num">⌂</span>
+          <span class="nav-title">Overview &amp; Setup</span>
+        </a>
+
+        <div class="nav-label">v1 · Core Agent</div>
+        <a class="nav-link" href="01-foundations.html" data-chapter="01">
+          <span class="nav-num">01</span>
+          <span class="nav-title">Agent Foundations &amp; Config</span>
+        </a>
+        <a class="nav-link" href="02-llm-provider.html" data-chapter="02">
+          <span class="nav-num">02</span>
+          <span class="nav-title">Multi-Model LLM &amp; Memory</span>
+        </a>
+        <a class="nav-link" href="03-tools-and-schemas.html" data-chapter="03">
+          <span class="nav-num">03</span>
+          <span class="nav-title">Tools &amp; JSON Schemas</span>
+        </a>
+        <a class="nav-link" href="04-agent-loop-and-guardrails.html" data-chapter="04">
+          <span class="nav-num">04</span>
+          <span class="nav-title">Agent Loop &amp; Guardrails</span>
+        </a>
+        <a class="nav-link" href="05-web-ui-and-streaming.html" data-chapter="05">
+          <span class="nav-num">05</span>
+          <span class="nav-title">Web UI &amp; SSE Streaming</span>
+        </a>
+        <a class="nav-link" href="06-testing-and-next-steps.html" data-chapter="06">
+          <span class="nav-num">06</span>
+          <span class="nav-title">Testing &amp; Next Steps</span>
+        </a>
+
+        <div class="nav-label">v2 · Production Capstone</div>
+        <a class="nav-link" href="07-persistent-memory-and-notes.html" data-chapter="07">
+          <span class="nav-num">07</span>
+          <span class="nav-title">Persistent Memory &amp; Notes</span>
+        </a>
+        <a class="nav-link" href="08-local-rag-chromadb.html" data-chapter="08">
+          <span class="nav-num">08</span>
+          <span class="nav-title">Local RAG &amp; ChromaDB</span>
+        </a>
+        <a class="nav-link active" href="09-multi-agent-workflows.html" data-chapter="09">
+          <span class="nav-num">09</span>
+          <span class="nav-title">Multi-Agent Workflows</span>
+        </a>
+        <a class="nav-link" href="10-tracing-and-evals.html" data-chapter="10">
+          <span class="nav-num">10</span>
+          <span class="nav-title">Tracing &amp; Automated Evals</span>
+        </a>
+        <a class="nav-link" href="11-framework-comparison.html" data-chapter="11">
+          <span class="nav-num">11</span>
+          <span class="nav-title">Framework Comparison</span>
+        </a>
+      </nav>
+
+      <div class="sidebar-footer">
+        <a class="sidebar-chat-link" href="/">← Chat UI</a>
+        <button class="theme-toggle" type="button" data-theme-toggle aria-label="Switch theme">
+          <span class="theme-icon">☾</span>
+          <span class="theme-label">Dark</span>
+        </button>
+      </div>
+    </aside>
+
+    <main class="main">
+      <div class="content">
+        <div class="breadcrumb">
+          <a href="../index.html">Portal</a>
+          <span>/</span>
+          <span>Chapter 09</span>
+        </div>
+
+        <span class="chapter-badge">Chapter 09 · v2 Orchestration</span>
+        <h1>Multi-Agent Workflows: Planner → Researcher → Writer</h1>
+        <p class="lead">
+          Asking one small local model to plan a research strategy, call tools accurately, verify sources, and write a polished report in a single prompt can stretch it thin. <code>MultiAgentOrchestrator</code> in <code>src/agent/multi_agent.py</code> splits that work into three focused roles with explicit handoffs.
+        </p>
+
+        <div class="meta-pills">
+          <span class="meta-pill">⏱ ~14 min read</span>
+          <span class="meta-pill">📁 <code>src/agent/multi_agent.py</code></span>
+          <span class="meta-pill">🤝 Role-tagged <code>AgentEvent</code></span>
+        </div>
+
+        <h2>Multi-Agent Sequence Diagram</h2>
+        <p>
+          Each stage receives only the context it needs and streams role-tagged <code>AgentEvent</code> objects so the UI can show whether the <strong>Planner</strong>, <strong>Researcher</strong>, or <strong>Writer</strong> is currently active.
+        </p>
+
+        <div class="diagram-card">
+          <svg viewBox="0 0 760 280" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Multi-agent sequence diagram showing User, Planner, Researcher, Tools, and Writer">
+            <defs>
+              <marker id="seq-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#4f46e5"/>
+              </marker>
+            </defs>
+
+            <!-- Lifelines -->
+            <rect x="20" y="18" width="110" height="36" rx="7" fill="var(--surface-elevated)" stroke="var(--border-strong)" stroke-width="1.5"/>
+            <text x="75" y="41" text-anchor="middle" font-size="12" font-weight="700" fill="var(--text)">User / UI</text>
+            <line x1="75" y1="54" x2="75" y2="262" stroke="var(--border-strong)" stroke-width="1.5" stroke-dasharray="4 4"/>
+
+            <rect x="175" y="18" width="115" height="36" rx="7" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="1.6"/>
+            <text x="232" y="41" text-anchor="middle" font-size="12" font-weight="700" fill="var(--accent)">Planner</text>
+            <line x1="232" y1="54" x2="232" y2="262" stroke="var(--accent-border)" stroke-width="1.5" stroke-dasharray="4 4"/>
+
+            <rect x="335" y="18" width="120" height="36" rx="7" fill="var(--success-soft)" stroke="#059669" stroke-width="1.6"/>
+            <text x="395" y="41" text-anchor="middle" font-size="12" font-weight="700" fill="#059669">Researcher</text>
+            <line x1="395" y1="54" x2="395" y2="262" stroke="var(--success-border)" stroke-width="1.5" stroke-dasharray="4 4"/>
+
+            <rect x="495" y="18" width="105" height="36" rx="7" fill="var(--surface-elevated)" stroke="#0e7490" stroke-width="1.5"/>
+            <text x="547" y="41" text-anchor="middle" font-size="12" font-weight="700" fill="#0e7490">Tools / RAG</text>
+            <line x1="547" y1="54" x2="547" y2="262" stroke="var(--border-strong)" stroke-width="1.5" stroke-dasharray="4 4"/>
+
+            <rect x="635" y="18" width="105" height="36" rx="7" fill="var(--violet-soft)" stroke="#7c3aed" stroke-width="1.6"/>
+            <text x="687" y="41" text-anchor="middle" font-size="12" font-weight="700" fill="#7c3aed">Writer</text>
+            <line x1="687" y1="54" x2="687" y2="262" stroke="var(--violet-border)" stroke-width="1.5" stroke-dasharray="4 4"/>
+
+            <!-- Messages -->
+            <line x1="75" y1="84" x2="230" y2="84" stroke="#4f46e5" stroke-width="1.8" marker-end="url(#seq-arrow)"/>
+            <text x="152" y="77" text-anchor="middle" font-size="10.5" fill="var(--text-secondary)">1. Goal / question</text>
+
+            <line x1="232" y1="120" x2="393" y2="120" stroke="#4f46e5" stroke-width="1.8" marker-end="url(#seq-arrow)"/>
+            <text x="312" y="113" text-anchor="middle" font-size="10.5" fill="var(--text-secondary)">2. Structured research plan</text>
+
+            <line x1="395" y1="154" x2="545" y2="154" stroke="#059669" stroke-width="1.8" marker-end="url(#seq-arrow)"/>
+            <text x="470" y="147" text-anchor="middle" font-size="10.5" fill="var(--text-secondary)">3. search_web / docs</text>
+
+            <line x1="547" y1="180" x2="397" y2="180" stroke="#059669" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#seq-arrow)"/>
+            <text x="470" y="173" text-anchor="middle" font-size="10" fill="var(--text-muted)">Observations + URLs</text>
+
+            <line x1="395" y1="212" x2="685" y2="212" stroke="#4f46e5" stroke-width="1.8" marker-end="url(#seq-arrow)"/>
+            <text x="540" y="205" text-anchor="middle" font-size="10.5" fill="var(--text-secondary)">4. Findings &amp; cited evidence</text>
+
+            <line x1="687" y1="244" x2="77" y2="244" stroke="#7c3aed" stroke-width="2" marker-end="url(#seq-arrow)"/>
+            <text x="382" y="237" text-anchor="middle" font-size="10.5" font-weight="600" fill="var(--text)">5. Polished final report (role="writer")</text>
+          </svg>
+          <div class="diagram-caption">Figure 9.1 — Sequential role handoff in <code>MultiAgentOrchestrator</code>. Only the Researcher is granted external tools; the Planner and Writer stay focused on reasoning and synthesis.</div>
+        </div>
+
+        <h2>Orchestrator Implementation Pattern</h2>
+        <p>
+          Notice how every yielded event carries <code>data={"role": "planner" | "researcher" | "writer", ...}</code>. That means our existing SSE pipeline in <code>src/server.py</code> and trace renderer in the UI work unchanged!
+        </p>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span class="code-filename">src/agent/multi_agent.py (annotated walkthrough) <span class="code-lang">python</span></span>
+          </div>
+          <pre><code><span class="kw">class</span> <span class="type">MultiAgentOrchestrator</span>:
+    <span class="str">"""Coordinates Planner -> Researcher -> Writer with role-tagged events."""</span>
+
+    <span class="kw">def</span> <span class="fn">__init__</span>(<span class="kw">self</span>, llm: <span class="type">LLMProvider</span>, researcher: <span class="type">ResearchAgent</span>) -> <span class="kw">None</span>:
+        <span class="kw">self</span>.llm = llm
+        <span class="kw">self</span>.researcher = researcher
+
+    <span class="kw">async def</span> <span class="fn">run_stream</span>(<span class="kw">self</span>, session_id: <span class="type">str</span>, user_query: <span class="type">str</span>):
+        <span class="cmt"># 1. Planner: break the question into concrete search steps (no tools)</span>
+        <span class="kw">yield</span> <span class="type">AgentEvent</span>(type=<span class="str">"thinking"</span>, data={<span class="str">"role"</span>: <span class="str">"planner"</span>, <span class="str">"message"</span>: <span class="str">"Creating research plan..."</span>})
+        plan_resp = <span class="kw">await</span> <span class="kw">self</span>.llm.chat([
+            {<span class="str">"role"</span>: <span class="str">"system"</span>, <span class="str">"content"</span>: PLANNER_PROMPT},
+            {<span class="str">"role"</span>: <span class="str">"user"</span>, <span class="str">"content"</span>: user_query},
+        ])
+        plan = plan_resp.content <span class="kw">or</span> user_query
+
+        <span class="cmt"># 2. Researcher: reuse ResearchAgent loop WITH web/RAG/notes tools</span>
+        findings = <span class="str">""</span>
+        <span class="kw">async for</span> ev <span class="kw">in</span> <span class="kw">self</span>.researcher.run_stream(f<span class="str">"{session_id}:research"</span>, f<span class="str">"Plan:\n{plan}\n\nGoal: {user_query}"</span>):
+            ev.data = {**ev.data, <span class="str">"role"</span>: <span class="str">"researcher"</span>}
+            <span class="kw">if</span> ev.type == <span class="str">"final_answer"</span>:
+                findings = ev.data.get(<span class="str">"content"</span>, <span class="str">""</span>)
+                <span class="kw">continue</span>  <span class="cmt"># Hold final answer until the Writer synthesizes</span>
+            <span class="kw">if</span> ev.type != <span class="str">"done"</span>:
+                <span class="kw">yield</span> ev
+
+        <span class="cmt"># 3. Writer: synthesize a clean, cited response (no tools)</span>
+        <span class="kw">yield</span> <span class="type">AgentEvent</span>(type=<span class="str">"thinking"</span>, data={<span class="str">"role"</span>: <span class="str">"writer"</span>, <span class="str">"message"</span>: <span class="str">"Synthesizing final report..."</span>})
+        report = <span class="kw">await</span> <span class="kw">self</span>.llm.chat([
+            {<span class="str">"role"</span>: <span class="str">"system"</span>, <span class="str">"content"</span>: WRITER_PROMPT},
+            {<span class="str">"role"</span>: <span class="str">"user"</span>, <span class="str">"content"</span>: f<span class="str">"Question: {user_query}\n\nFindings:\n{findings}"</span>},
+        ])
+        <span class="kw">yield</span> <span class="type">AgentEvent</span>(type=<span class="str">"final_answer"</span>, data={<span class="str">"role"</span>: <span class="str">"writer"</span>, <span class="str">"content"</span>: report.content})
+        <span class="kw">yield</span> <span class="type">AgentEvent</span>(type=<span class="str">"done"</span>, data={<span class="str">"role"</span>: <span class="str">"writer"</span>})</code></pre>
+        </div>
+
+        <h2>Trade-offs: Single Agent vs. Multi-Agent</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Dimension</th>
+                <th>Single ReAct Agent</th>
+                <th>Multi-Agent Pipeline (3 Roles)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Latency</strong></td>
+                <td>Lower — fewer round-trip LLM calls.</td>
+                <td>Higher — minimum 2 extra LLM calls (Planner + Writer).</td>
+              </tr>
+              <tr>
+                <td><strong>Token Cost</strong></td>
+                <td>Lower — one shared conversation trace.</td>
+                <td>Higher — handoff summaries repeat key context across stages.</td>
+              </tr>
+              <tr>
+                <td><strong>Output Structure &amp; Quality</strong></td>
+                <td>Good for quick lookups and simple Q&amp;A.</td>
+                <td>Stronger for multi-part reports because each prompt has one job.</td>
+              </tr>
+              <tr>
+                <td><strong>Tool Safety</strong></td>
+                <td>Every step has access to all registered tools.</td>
+                <td>Least-privilege: only Researcher can execute external tools.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <section class="quiz-section" aria-label="Chapter 09 Quiz">
+          <div class="quiz-header">
+            <h2>Check Your Understanding</h2>
+            <span class="quiz-score">Score: 0 / 3</span>
+          </div>
+
+          <div class="quiz-card" data-quiz="ch09-q1" data-answer="b" data-explanation="Only the Researcher needs web/RAG/notes tools; restricting Planner and Writer enforces least-privilege and keeps their prompts focused.">
+            <p class="quiz-question">1. In the Planner → Researcher → Writer workflow, which role(s) should be granted tool execution access?</p>
+            <div class="quiz-options">
+              <button class="quiz-option" type="button" data-option="a"><span class="quiz-option-key">a</span><span>Only the Writer.</span></button>
+              <button class="quiz-option" type="button" data-option="b"><span class="quiz-option-key">b</span><span>Only the Researcher.</span></button>
+              <button class="quiz-option" type="button" data-option="c"><span class="quiz-option-key">c</span><span>None of them — tools are disabled in multi-agent mode.</span></button>
+            </div>
+            <div class="quiz-feedback"></div>
+          </div>
+
+          <div class="quiz-card" data-quiz="ch09-q2" data-answer="c" data-explanation="Multi-agent handoffs add extra LLM calls and repeat handoff context, increasing latency and token usage in exchange for better structure on complex tasks.">
+            <p class="quiz-question">2. What is the main trade-off of switching from a single agent loop to a 3-role multi-agent workflow?</p>
+            <div class="quiz-options">
+              <button class="quiz-option" type="button" data-option="a"><span class="quiz-option-key">a</span><span>It cannot stream events over SSE.</span></button>
+              <button class="quiz-option" type="button" data-option="b"><span class="quiz-option-key">b</span><span>It always uses fewer tokens than a single agent.</span></button>
+              <button class="quiz-option" type="button" data-option="c"><span class="quiz-option-key">c</span><span>Higher latency and token usage in exchange for clearer focus and report quality on complex queries.</span></button>
+            </div>
+            <div class="quiz-feedback"></div>
+          </div>
+
+          <div class="quiz-card" data-quiz="ch09-q3" data-answer="a" data-explanation="Tagging each AgentEvent with data['role'] lets the existing SSE stream and UI display which agent is speaking without changing the transport protocol.">
+            <p class="quiz-question">3. How does <code>MultiAgentOrchestrator</code> keep the existing FastAPI SSE streaming endpoint compatible?</p>
+            <div class="quiz-options">
+              <button class="quiz-option" type="button" data-option="a"><span class="quiz-option-key">a</span><span>By emitting standard <code>AgentEvent</code> objects tagged with <code>data["role"]</code>.</span></button>
+              <button class="quiz-option" type="button" data-option="b"><span class="quiz-option-key">b</span><span>By replacing SSE with polling every 5 seconds.</span></button>
+              <button class="quiz-option" type="button" data-option="c"><span class="quiz-option-key">c</span><span>By running three separate FastAPI servers on different ports.</span></button>
+            </div>
+            <div class="quiz-feedback"></div>
+          </div>
+        </section>
+
+        <div class="completion-bar">
+          <label class="completion-label">
+            <input type="checkbox" data-complete-chapter="09" />
+            <span>Mark Chapter 09 complete</span>
+          </label>
+          <span class="completion-hint">Next: measure latency, tokens, and answer quality with tracing and automated evals.</span>
+        </div>
+
+        <nav class="chapter-nav" aria-label="Chapter pagination">
+          <a class="chapter-nav-card" href="08-local-rag-chromadb.html">
+            <span class="chapter-nav-dir">← Previous</span>
+            <span class="chapter-nav-title">Chapter 08: Local RAG &amp; ChromaDB</span>
+          </a>
+          <a class="chapter-nav-card next" href="10-tracing-and-evals.html">
+            <span class="chapter-nav-dir">Next →</span>
+            <span class="chapter-nav-title">Chapter 10: Tracing &amp; Automated Evals</span>
+          </a>
+        </nav>
+
+        <footer class="page-footer">
+          <span>AI Agent Builder · Chapter 09</span>
+          <a href="/">Open Chat UI →</a>
+        </footer>
+      </div>
+    </main>
+  </div>
+
+  <script src="../assets/app.js"></script>
+</body>
+</html>

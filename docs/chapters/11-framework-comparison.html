@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chapter 11: Framework Comparison — AI Agent Builder</title>
+  <link rel="stylesheet" href="../assets/style.css" />
+</head>
+<body>
+  <header class="mobile-header">
+    <div class="mobile-header-left">
+      <button class="icon-btn" type="button" data-sidebar-toggle aria-label="Toggle navigation" aria-expanded="false">☰</button>
+      <a class="mobile-brand" href="../index.html">AI Agent Builder</a>
+    </div>
+    <button class="theme-toggle" type="button" data-theme-toggle aria-label="Switch theme">
+      <span class="theme-icon">☾</span>
+      <span class="theme-label">Dark</span>
+    </button>
+  </header>
+
+  <div class="sidebar-backdrop"></div>
+
+  <div class="layout">
+    <aside class="sidebar" aria-label="Course navigation">
+      <div class="sidebar-header">
+        <a class="brand" href="../index.html">
+          <span class="brand-icon">A</span>
+          <span>
+            AI Agent Builder
+            <span class="brand-sub">v1 + v2 Capstone Portal</span>
+          </span>
+        </a>
+      </div>
+
+      <div class="sidebar-progress">
+        <div class="progress-header">
+          <span>Course Progress</span>
+          <span class="progress-count" data-progress-count>0 / 11</span>
+        </div>
+        <div class="progress-track">
+          <div class="progress-fill" data-progress-fill></div>
+        </div>
+      </div>
+
+      <nav class="sidebar-nav">
+        <div class="nav-label">Start Here</div>
+        <a class="nav-link" href="../index.html">
+          <span class="nav-num">⌂</span>
+          <span class="nav-title">Overview &amp; Setup</span>
+        </a>
+
+        <div class="nav-label">v1 · Core Agent</div>
+        <a class="nav-link" href="01-foundations.html" data-chapter="01">
+          <span class="nav-num">01</span>
+          <span class="nav-title">Agent Foundations &amp; Config</span>
+        </a>
+        <a class="nav-link" href="02-llm-provider.html" data-chapter="02">
+          <span class="nav-num">02</span>
+          <span class="nav-title">Multi-Model LLM &amp; Memory</span>
+        </a>
+        <a class="nav-link" href="03-tools-and-schemas.html" data-chapter="03">
+          <span class="nav-num">03</span>
+          <span class="nav-title">Tools &amp; JSON Schemas</span>
+        </a>
+        <a class="nav-link" href="04-agent-loop-and-guardrails.html" data-chapter="04">
+          <span class="nav-num">04</span>
+          <span class="nav-title">Agent Loop &amp; Guardrails</span>
+        </a>
+        <a class="nav-link" href="05-web-ui-and-streaming.html" data-chapter="05">
+          <span class="nav-num">05</span>
+          <span class="nav-title">Web UI &amp; SSE Streaming</span>
+        </a>
+        <a class="nav-link" href="06-testing-and-next-steps.html" data-chapter="06">
+          <span class="nav-num">06</span>
+          <span class="nav-title">Testing &amp; Next Steps</span>
+        </a>
+
+        <div class="nav-label">v2 · Production Capstone</div>
+        <a class="nav-link" href="07-persistent-memory-and-notes.html" data-chapter="07">
+          <span class="nav-num">07</span>
+          <span class="nav-title">Persistent Memory &amp; Notes</span>
+        </a>
+        <a class="nav-link" href="08-local-rag-chromadb.html" data-chapter="08">
+          <span class="nav-num">08</span>
+          <span class="nav-title">Local RAG &amp; ChromaDB</span>
+        </a>
+        <a class="nav-link" href="09-multi-agent-workflows.html" data-chapter="09">
+          <span class="nav-num">09</span>
+          <span class="nav-title">Multi-Agent Workflows</span>
+        </a>
+        <a class="nav-link" href="10-tracing-and-evals.html" data-chapter="10">
+          <span class="nav-num">10</span>
+          <span class="nav-title">Tracing &amp; Automated Evals</span>
+        </a>
+        <a class="nav-link active" href="11-framework-comparison.html" data-chapter="11">
+          <span class="nav-num">11</span>
+          <span class="nav-title">Framework Comparison</span>
+        </a>
+      </nav>
+
+      <div class="sidebar-footer">
+        <a class="sidebar-chat-link" href="/">← Chat UI</a>
+        <button class="theme-toggle" type="button" data-theme-toggle aria-label="Switch theme">
+          <span class="theme-icon">☾</span>
+          <span class="theme-label">Dark</span>
+        </button>
+      </div>
+    </aside>
+
+    <main class="main">
+      <div class="content">
+        <div class="breadcrumb">
+          <a href="../index.html">Portal</a>
+          <span>/</span>
+          <span>Chapter 11</span>
+        </div>
+
+        <span class="chapter-badge">Chapter 11 · v2 Architecture &amp; Frameworks</span>
+        <h1>Comparing From-Scratch vs. LangGraph vs. PydanticAI</h1>
+        <p class="lead">
+          Now that you have built every layer of a research agent by hand, frameworks lose all mystery. In this final chapter we wrap our custom loop, a <strong>LangGraph</strong> cyclic <code>StateGraph</code>, and a typed <strong>PydanticAI</strong> <code>Agent</code> behind one unified <code>AgentEngine</code> adapter — so you can compare them directly on the same UI, tools, tracing, and evals.
+        </p>
+
+        <div class="meta-pills">
+          <span class="meta-pill">⏱ ~15 min read</span>
+          <span class="meta-pill">📁 <code>src/engines/</code></span>
+          <span class="meta-pill">🔌 Adapter &amp; Factory Pattern</span>
+        </div>
+
+        <h2>The Unified <code>AgentEngine</code> Adapter Pattern</h2>
+        <p>
+          Neither FastAPI, the Web UI, <code>TraceStore</code>, nor the eval CLI cares <em>which</em> framework executed the agent loop — they only expect an async stream of <code>AgentEvent</code> objects from <code>engine.run_stream(session_id, query)</code>.
+        </p>
+
+        <div class="diagram-card">
+          <svg viewBox="0 0 780 265" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Adapter pattern diagram showing FastAPI and Evals calling create_engine factory which returns AgentEngine implemented by Custom, LangGraph, or PydanticAI">
+            <defs>
+              <marker id="eng-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#4f46e5"/>
+              </marker>
+            </defs>
+
+            <!-- Callers -->
+            <rect x="20" y="92" width="145" height="80" rx="8" fill="var(--surface-elevated)" stroke="var(--border-strong)" stroke-width="1.6"/>
+            <text x="92" y="122" text-anchor="middle" font-size="12" font-weight="700" fill="var(--text)">Server &amp; Evals</text>
+            <text x="92" y="142" text-anchor="middle" font-size="10.5" fill="var(--text-muted)">SSE UI · trace_stream</text>
+            <text x="92" y="158" text-anchor="middle" font-size="10" fill="var(--text-muted)">python -m src.evals.cli</text>
+
+            <!-- Factory / Protocol -->
+            <rect x="215" y="74" width="180" height="116" rx="10" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="2"/>
+            <text x="305" y="106" text-anchor="middle" font-size="13" font-weight="700" fill="var(--accent)">AgentEngine</text>
+            <text x="305" y="126" text-anchor="middle" font-size="10.5" fill="var(--text-secondary)">src/engines/base.py</text>
+            <text x="305" y="148" text-anchor="middle" font-size="10" font-family="ui-monospace, monospace" fill="var(--text)">run_stream() → AgentEvent</text>
+            <text x="305" y="170" text-anchor="middle" font-size="10" fill="var(--text-muted)">factory.py: create_engine()</text>
+
+            <!-- Three implementations -->
+            <rect x="465" y="18" width="290" height="66" rx="8" fill="var(--surface-elevated)" stroke="#059669" stroke-width="1.8"/>
+            <text x="610" y="45" text-anchor="middle" font-size="12.5" font-weight="700" fill="#059669">From-Scratch Loop (default)</text>
+            <text x="610" y="65" text-anchor="middle" font-size="10.5" fill="var(--text-muted)">src/agent/loop.py · Pure Python async ReAct</text>
+
+            <rect x="465" y="100" width="290" height="66" rx="8" fill="var(--surface-elevated)" stroke="#4f46e5" stroke-width="1.8"/>
+            <text x="610" y="127" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--accent)">LangGraph Engine</text>
+            <text x="610" y="147" text-anchor="middle" font-size="10.5" fill="var(--text-muted)">src/engines/langgraph_engine.py · StateGraph</text>
+
+            <rect x="465" y="182" width="290" height="66" rx="8" fill="var(--surface-elevated)" stroke="#7c3aed" stroke-width="1.8"/>
+            <text x="610" y="209" text-anchor="middle" font-size="12.5" font-weight="700" fill="#7c3aed">PydanticAI Engine</text>
+            <text x="610" y="229" text-anchor="middle" font-size="10.5" fill="var(--text-muted)">src/engines/pydantic_ai_engine.py · Typed Agent</text>
+
+            <!-- Arrows -->
+            <line x1="165" y1="132" x2="213" y2="132" stroke="#4f46e5" stroke-width="1.8" marker-end="url(#eng-arrow)"/>
+            <line x1="395" y1="108" x2="463" y2="51" stroke="#4f46e5" stroke-width="1.6" marker-end="url(#eng-arrow)"/>
+            <line x1="395" y1="132" x2="463" y2="133" stroke="#4f46e5" stroke-width="1.6" marker-end="url(#eng-arrow)"/>
+            <line x1="395" y1="156" x2="463" y2="215" stroke="#4f46e5" stroke-width="1.6" marker-end="url(#eng-arrow)"/>
+          </svg>
+          <div class="diagram-caption">Figure 11.1 — The <code>AgentEngine</code> adapter keeps the server, tracing, and evals completely decoupled from the orchestration framework.</div>
+        </div>
+
+        <h2>Engine Interface &amp; Factory</h2>
+        <div class="code-block">
+          <div class="code-header">
+            <span class="code-filename">src/engines/base.py &amp; factory.py (annotated pattern) <span class="code-lang">python</span></span>
+          </div>
+          <pre><code><span class="kw">from</span> collections.abc <span class="kw">import</span> AsyncIterator
+<span class="kw">from</span> typing <span class="kw">import</span> Protocol
+<span class="kw">from</span> src.agent.events <span class="kw">import</span> <span class="type">AgentEvent</span>
+
+
+<span class="kw">class</span> <span class="type">AgentEngine</span>(Protocol):
+    name: <span class="type">str</span>
+
+    <span class="kw">def</span> <span class="fn">run_stream</span>(<span class="kw">self</span>, session_id: <span class="type">str</span>, query: <span class="type">str</span>) -> <span class="type">AsyncIterator</span>[<span class="type">AgentEvent</span>]:
+        ...
+
+
+<span class="kw">def</span> <span class="fn">create_engine</span>(engine_name: <span class="type">str</span>, **deps) -> <span class="type">AgentEngine</span>:
+    <span class="str">"""Select the active engine via config/env without touching server routes."""</span>
+    key = engine_name.lower()
+    <span class="kw">if</span> key == <span class="str">"langgraph"</span>:
+        <span class="kw">return</span> <span class="type">LangGraphEngine</span>(**deps)
+    <span class="kw">if</span> key == <span class="str">"pydantic_ai"</span>:
+        <span class="kw">return</span> <span class="type">PydanticAIEngine</span>(**deps)
+    <span class="kw">return</span> <span class="type">CustomAgentEngine</span>(**deps)  <span class="cmt"># default from-scratch ResearchAgent</span></code></pre>
+        </div>
+
+        <h2>Side-by-Side Comparison</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Criterion</th>
+                <th>From-Scratch Loop</th>
+                <th>LangGraph (<code>StateGraph</code>)</th>
+                <th>PydanticAI (<code>Agent</code>)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Boilerplate</strong></td>
+                <td>Medium — you write the loop, tool dispatch, and message packing yourself (~120 lines).</td>
+                <td>Medium-High — explicit state schema, nodes, and conditional edges.</td>
+                <td>Low — concise decorator-based tools and typed dependencies.</td>
+              </tr>
+              <tr>
+                <td><strong>Debuggability</strong></td>
+                <td><strong>Highest</strong> — plain Python stack traces, zero magic wrappers.</td>
+                <td>High for complex graphs — built-in state checkpoints &amp; graph visualization.</td>
+                <td>High for data contracts — strict Pydantic validation errors on I/O.</td>
+              </tr>
+              <tr>
+                <td><strong>Flexibility</strong></td>
+                <td>Unlimited — customize every event, timeout, retry, and prompt directly.</td>
+                <td>Very high for branching, cycles, human-in-the-loop pauses, and sub-graphs.</td>
+                <td>Great for structured outputs, DI, and single-loop tool agents.</td>
+              </tr>
+              <tr>
+                <td><strong>Production Readiness</strong></td>
+                <td>Great when you want zero framework lock-in and total transparency.</td>
+                <td>Battle-tested for stateful multi-step workflows and checkpointing.</td>
+                <td>Ideal for type-safe Python services adopting FastAPI/Pydantic conventions.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="callout why-choice">
+          <div class="callout-title">Rule of Thumb: When to Pick Each</div>
+          <ul>
+            <li><strong>Start From Scratch</strong> when learning, shipping a lean service, or when you need tight control over latency, prompts, and zero dependency churn.</li>
+            <li><strong>Choose LangGraph</strong> when your workflow has branching cycles, durable checkpoints, or human-in-the-loop approvals.</li>
+            <li><strong>Choose PydanticAI</strong> when you want minimal boilerplate with strict typed dependencies and validated structured outputs.</li>
+          </ul>
+        </div>
+
+        <section class="quiz-section" aria-label="Chapter 11 Quiz">
+          <div class="quiz-header">
+            <h2>Final Check Your Understanding</h2>
+            <span class="quiz-score">Score: 0 / 3</span>
+          </div>
+
+          <div class="quiz-card" data-quiz="ch11-q1" data-answer="b" data-explanation="Defining the AgentEngine protocol with run_stream() lets FastAPI, tracing, and evals stay identical regardless of which backend engine runs.">
+            <p class="quiz-question">1. What does the <code>AgentEngine</code> adapter in <code>src/engines/base.py</code> decouple from the rest of the app?</p>
+            <div class="quiz-options">
+              <button class="quiz-option" type="button" data-option="a"><span class="quiz-option-key">a</span><span>CSS light/dark mode variables.</span></button>
+              <button class="quiz-option" type="button" data-option="b"><span class="quiz-option-key">b</span><span>Which orchestration engine (from-scratch, LangGraph, PydanticAI) produces the <code>AgentEvent</code> stream.</span></button>
+              <button class="quiz-option" type="button" data-option="c"><span class="quiz-option-key">c</span><span>SQLite foreign-key constraints.</span></button>
+            </div>
+            <div class="quiz-feedback"></div>
+          </div>
+
+          <div class="quiz-card" data-quiz="ch11-q2" data-answer="a" data-explanation="LangGraph excels at explicit cyclic state graphs, branching control flow, durable checkpoints, and human-in-the-loop pauses.">
+            <p class="quiz-question">2. When is <strong>LangGraph</strong> (<code>StateGraph</code>) typically the strongest choice among the three?</p>
+            <div class="quiz-options">
+              <button class="quiz-option" type="button" data-option="a"><span class="quiz-option-key">a</span><span>When you need explicit cyclic graphs, branching, checkpointing, or human-in-the-loop pauses.</span></button>
+              <button class="quiz-option" type="button" data-option="b"><span class="quiz-option-key">b</span><span>When you want zero external Python packages installed.</span></button>
+              <button class="quiz-option" type="button" data-option="c"><span class="quiz-option-key">c</span><span>Only for static HTML documentation pages.</span></button>
+            </div>
+            <div class="quiz-feedback"></div>
+          </div>
+
+          <div class="quiz-card" data-quiz="ch11-q3" data-answer="c" data-explanation="PydanticAI emphasizes low boilerplate, type-safe dependencies, and strict Pydantic validation of structured outputs.">
+            <p class="quiz-question">3. What is the signature strength of <strong>PydanticAI</strong> in this comparison?</p>
+            <div class="quiz-options">
+              <button class="quiz-option" type="button" data-option="a"><span class="quiz-option-key">a</span><span>Replacing ChromaDB with a CSV file.</span></button>
+              <button class="quiz-option" type="button" data-option="b"><span class="quiz-option-key">b</span><span>Eliminating the need for any LLM at runtime.</span></button>
+              <button class="quiz-option" type="button" data-option="c"><span class="quiz-option-key">c</span><span>Minimal boilerplate with strongly typed dependencies and Pydantic-validated structured outputs.</span></button>
+            </div>
+            <div class="quiz-feedback"></div>
+          </div>
+        </section>
+
+        <div class="completion-bar">
+          <label class="completion-label">
+            <input type="checkbox" data-complete-chapter="11" />
+            <span>Mark Chapter 11 complete</span>
+          </label>
+          <span class="completion-hint">Congratulations on completing the full v1 + v2 capstone!</span>
+        </div>
+
+        <nav class="chapter-nav" aria-label="Chapter pagination">
+          <a class="chapter-nav-card" href="10-tracing-and-evals.html">
+            <span class="chapter-nav-dir">← Previous</span>
+            <span class="chapter-nav-title">Chapter 10: Tracing &amp; Automated Evals</span>
+          </a>
+          <a class="chapter-nav-card next" href="../index.html">
+            <span class="chapter-nav-dir">Back to Start ⌂</span>
+            <span class="chapter-nav-title">Overview &amp; Progress Summary</span>
+          </a>
+        </nav>
+
+        <footer class="page-footer">
+          <span>AI Agent Builder · Chapter 11</span>
+          <a href="/">Open Chat UI →</a>
+        </footer>
+      </div>
+    </main>
+  </div>
+
+  <script src="../assets/app.js"></script>
+</body>
+</html>
