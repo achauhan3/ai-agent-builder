@@ -105,3 +105,11 @@ ai-agent-builder/
 ├── docs/                     # 11-chapter interactive HTML capstone portal
 └── tests/                    # Offline pytest suite (v1 + v2)
 ```
+
+## Project Context & Living Docs
+
+Keep these files up to date with every change to the application:
+- [`CONTEXT.md`](CONTEXT.md) — Design decisions, tech stack, conventions, and verification baseline
+- [`PROJECT_MAP.md`](PROJECT_MAP.md) — Mermaid architecture diagram, file map, and HTTP route table
+- [`PLAN.md`](PLAN.md) — Completed milestones, v3 backlog, and update checklist
+- [`CHANGELOG.md`](CHANGELOG.md) — Commit-by-commit release history
