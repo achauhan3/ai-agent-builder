@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chapter 03: Tools &amp; JSON Schemas — AI Agent Builder</title>
+  <link rel="stylesheet" href="../assets/style.css" />
+</head>
+<body>
+  <header class="mobile-header">
+    <div class="mobile-header-left">
+      <button class="icon-btn" type="button" data-sidebar-toggle aria-label="Toggle navigation" aria-expanded="false">☰</button>
+      <a class="mobile-brand" href="../index.html">AI Agent Builder</a>
+    </div>
+    <button class="theme-toggle" type="button" data-theme-toggle aria-label="Switch theme">
+      <span class="theme-icon">☾</span>
+      <span class="theme-label">Dark</span>
+    </button>
+  </header>
+
+  <div class="sidebar-backdrop"></div>
+
+  <div class="layout">
+    <aside class="sidebar" aria-label="Course navigation">
+      <div class="sidebar-header">
+        <a class="brand" href="../index.html">
+          <span class="brand-icon">A</span>
+          <span>
+            AI Agent Builder
+            <span class="brand-sub">Capstone Learning Portal</span>
+          </span>
+        </a>
+      </div>
+
+      <div class="sidebar-progress">
+        <div class="progress-header">
+          <span>Course Progress</span>
+          <span class="progress-count" data-progress-count>0 / 6</span>
+        </div>
+        <div class="progress-track">
+          <div class="progress-fill" data-progress-fill></div>
+        </div>
+      </div>
+
+      <nav class="sidebar-nav">
+        <div class="nav-label">Start Here</div>
+        <a class="nav-link" href="../index.html">
+          <span class="nav-num">⌂</span>
+          <span class="nav-title">Overview &amp; Setup</span>
+        </a>
+
+        <div class="nav-label">Chapters</div>
+        <a class="nav-link" href="01-foundations.html" data-chapter="01">
+          <span class="nav-num">01</span>
+          <span class="nav-title">Agent Foundations &amp; Config</span>
+        </a>
+        <a class="nav-link" href="02-llm-provider.html" data-chapter="02">
+          <span class="nav-num">02</span>
+          <span class="nav-title">Multi-Model LLM &amp; Memory</span>
+        </a>
+        <a class="nav-link active" href="03-tools-and-schemas.html" data-chapter="03">
+          <span class="nav-num">03</span>
+          <span class="nav-title">Tools &amp; JSON Schemas</span>
+        </a>
+        <a class="nav-link" href="04-agent-loop-and-guardrails.html" data-chapter="04">
+          <span class="nav-num">04</span>
+          <span class="nav-title">Agent Loop &amp; Guardrails</span>
+        </a>
+        <a class="nav-link" href="05-web-ui-and-streaming.html" data-chapter="05">
+          <span class="nav-num">05</span>
+          <span class="nav-title">Web UI &amp; SSE Streaming</span>
+        </a>
+        <a class="nav-link" href="06-testing-and-next-steps.html" data-chapter="06">
+          <span class="nav-num">06</span>
+          <span class="nav-title">Testing &amp; Next Steps</span>
+        </a>
+      </nav>
+
+      <div class="sidebar-footer">
+        <a class="sidebar-chat-link" href="/">← Chat UI</a>
+        <button class="theme-toggle" type="button" data-theme-toggle aria-label="Switch theme">
+          <span class="theme-icon">☾</span>
+          <span class="theme-label">Dark</span>
+        </button>
+      </div>
+    </aside>
+
+    <main class="main">
+      <div class="content">
+        <div class="breadcrumb">
+          <a href="../index.html">Portal</a>
+          <span>/</span>
+          <span>Chapter 03</span>
+        </div>
+
+        <span class="chapter-badge">Chapter 03 · Tools</span>
+        <h1>Tools, Function Calling &amp; JSON Schemas</h1>
+        <p class="lead">
+          LLMs cannot browse the web or run code on their own — they can only output structured text. Learn how tool calling turns Python functions into JSON Schemas, executes free DuckDuckGo searches, and safely extracts clean article text from web pages.
+        </p>
+
+        <div class="meta-pills">
+          <span class="meta-pill">⏱ ~14 min read</span>
+          <span class="meta-pill">📁 <code>src/tools/registry.py</code></span>
+          <span class="meta-pill">📁 <code>web_search.py</code></span>
+          <span class="meta-pill">📁 <code>web_fetch.py</code></span>
+        </div>
+
+        <h2>How Tool Calling Actually Works</h2>
+        <p>
+          "Tool calling" (also called function calling) often sounds magical, but under the hood it is a clean four-step handshake over plain JSON:
+        </p>
+
+        <div class="diagram-card">
+          <svg viewBox="0 0 740 220" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Four-step LLM tool calling cycle diagram">
+            <defs>
+              <marker id="tc-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#059669"/>
+              </marker>
+            </defs>
+
+            <rect x="16" y="42" width="160" height="106" rx="10" fill="var(--surface-elevated)" stroke="var(--accent)" stroke-width="1.8"/>
+            <text x="96" y="68" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--accent)">1. Send JSON Schema</text>
+            <text x="96" y="90" text-anchor="middle" font-size="10" fill="var(--text-secondary)">ToolRegistry exports</text>
+            <text x="96" y="106" text-anchor="middle" font-size="10" fill="var(--text-secondary)">name, description,</text>
+            <text x="96" y="122" text-anchor="middle" font-size="10" fill="var(--text-secondary)">&amp; typed parameters</text>
+
+            <rect x="200" y="42" width="160" height="106" rx="10" fill="var(--violet-soft)" stroke="#7c3aed" stroke-width="1.8"/>
+            <text x="280" y="68" text-anchor="middle" font-size="11.5" font-weight="700" fill="#7c3aed">2. Model Emits Call</text>
+            <text x="280" y="90" text-anchor="middle" font-size="10" font-family="var(--font-mono)" fill="var(--text)">search_web(</text>
+            <text x="280" y="106" text-anchor="middle" font-size="10" font-family="var(--font-mono)" fill="var(--text)">{"query": "..."}</text>
+            <text x="280" y="122" text-anchor="middle" font-size="10" font-family="var(--font-mono)" fill="var(--text)">)</text>
+
+            <rect x="384" y="42" width="160" height="106" rx="10" fill="var(--success-soft)" stroke="#059669" stroke-width="1.8"/>
+            <text x="464" y="68" text-anchor="middle" font-size="11.5" font-weight="700" fill="#059669">3. Python Executes</text>
+            <text x="464" y="90" text-anchor="middle" font-size="10" fill="var(--text-secondary)">registry.execute()</text>
+            <text x="464" y="106" text-anchor="middle" font-size="10" fill="var(--text-secondary)">runs with timeout &amp;</text>
+            <text x="464" y="122" text-anchor="middle" font-size="10" fill="var(--text-secondary)">URL validation</text>
+
+            <rect x="568" y="42" width="156" height="106" rx="10" fill="var(--info-soft)" stroke="var(--info)" stroke-width="1.8"/>
+            <text x="646" y="68" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--info)">4. Result Fed Back</text>
+            <text x="646" y="90" text-anchor="middle" font-size="10" fill="var(--text-secondary)">Appended with</text>
+            <text x="646" y="106" text-anchor="middle" font-size="10" font-family="var(--font-mono)" fill="var(--text)">role: "tool"</text>
+            <text x="646" y="122" text-anchor="middle" font-size="10" fill="var(--text-secondary)">&amp; matching call_id</text>
+
+            <line x1="176" y1="95" x2="198" y2="95" stroke="#059669" stroke-width="2" marker-end="url(#tc-arrow)"/>
+            <line x1="360" y1="95" x2="382" y2="95" stroke="#059669" stroke-width="2" marker-end="url(#tc-arrow)"/>
+            <line x1="544" y1="95" x2="566" y2="95" stroke="#059669" stroke-width="2" marker-end="url(#tc-arrow)"/>
+
+            <path d="M 646 148 L 646 186 L 280 186 L 280 151" fill="none" stroke="#4f46e5" stroke-width="1.8" stroke-dasharray="5 4" marker-end="url(#tc-arrow)"/>
+            <text x="463" y="203" text-anchor="middle" font-size="10.5" fill="var(--text-muted)">LLM reads the tool output and either calls another tool or writes the final answer</text>
+          </svg>
+          <div class="diagram-caption">Figure 3.1 — The tool-calling contract: the LLM never runs code; it only proposes a JSON call matching the schema we advertised.</div>
+        </div>
+
+        <div class="callout mental-model">
+          <div class="callout-title">Mental Model: Tool Descriptions Are Prompts</div>
+          <p>
+            The LLM decides <em>when</em> and <em>how</em> to call a tool by reading its <code>description</code> and parameter docs. A vague docstring causes bad calls; a crisp, specific description ("Search the live web using DuckDuckGo and return top results with title, URL, and snippet.") dramatically boosts tool accuracy — especially on 7B–8B local models.
+          </p>
+        </div>
+
+        <h2>Walkthrough: <code>src/tools/registry.py</code></h2>
+        <p>
+          Rather than hand-writing verbose OpenAI JSON dictionaries for every tool, <code>ToolRegistry</code> provides a <code>@register</code> decorator. It inspects your Python function's signature, type annotations, default values, and docstring to generate the OpenAI-compatible schema automatically.
+        </p>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span class="code-filename">src/tools/registry.py (excerpt) <span class="code-lang">python</span></span>
+          </div>
+          <pre><code><span class="kw">class</span> <span class="type">ToolRegistry</span>:
+    <span class="kw">def</span> <span class="fn">__init__</span>(<span class="kw">self</span>) -> <span class="kw">None</span>:
+        <span class="kw">self</span>._tools: <span class="type">dict</span>[<span class="type">str</span>, <span class="type">ToolEntry</span>] = {}
+
+    <span class="kw">def</span> <span class="fn">register</span>(
+        <span class="kw">self</span>,
+        name: <span class="type">str</span> | <span class="kw">None</span> = <span class="kw">None</span>,
+        description: <span class="type">str</span> | <span class="kw">None</span> = <span class="kw">None</span>,
+    ):
+        <span class="str">"""Decorator that registers a Python function and generates its JSON Schema."""</span>
+        <span class="kw">def</span> <span class="fn">decorator</span>(fn: <span class="type">Callable</span>[..., Any]):
+            tool_name = name <span class="kw">or</span> fn.__name__
+            tool_desc = description <span class="kw">or</span> inspect.getdoc(fn) <span class="kw">or</span> <span class="str">""</span>
+            schema = _build_openai_schema(tool_name, tool_desc, fn)
+            <span class="kw">self</span>._tools[tool_name] = <span class="type">ToolEntry</span>(name=tool_name, fn=fn, schema=schema)
+            <span class="kw">return</span> fn
+        <span class="kw">return</span> decorator
+
+    <span class="kw">def</span> <span class="fn">schemas</span>(<span class="kw">self</span>) -> <span class="type">list</span>[<span class="type">dict</span>[<span class="type">str</span>, Any]]:
+        <span class="kw">return</span> [entry.schema <span class="kw">for</span> entry <span class="kw">in</span> <span class="kw">self</span>._tools.values()]
+
+    <span class="kw">async def</span> <span class="fn">execute</span>(<span class="kw">self</span>, name: <span class="type">str</span>, arguments: <span class="type">dict</span>[<span class="type">str</span>, Any]) -> <span class="type">str</span>:
+        entry = <span class="kw">self</span>._tools.get(name)
+        <span class="kw">if not</span> entry:
+            <span class="kw">return</span> f<span class="str">"Error: unknown tool '{name}'."</span>
+        result = entry.fn(**arguments)
+        <span class="kw">if</span> inspect.isawaitable(result):
+            result = <span class="kw">await</span> result
+        <span class="kw">return</span> result <span class="kw">if</span> isinstance(result, <span class="type">str</span>) <span class="kw">else</span> json.dumps(result)</code></pre>
+        </div>
+
+        <p>
+          A helper function <code>create_default_registry(settings)</code> wires up our two built-in research tools — <code>search_web</code> and <code>fetch_web_page</code> — with your configured <code>max_search_results</code> and <code>max_fetch_chars</code> limits.
+        </p>
+
+        <h2>Walkthrough: <code>src/tools/web_search.py</code></h2>
+        <p>
+          Most agent tutorials require a paid search API key on day one. We use <code>ddgs</code> (DuckDuckGo Search) so you can run real live research for <strong>$0 with zero keys</strong>. Results are returned as structured text containing title, URL, and snippet — ideal for citation prompting.
+        </p>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span class="code-filename">src/tools/web_search.py (excerpt) <span class="code-lang">python</span></span>
+          </div>
+          <pre><code><span class="kw">from</span> ddgs <span class="kw">import</span> <span class="type">DDGS</span>
+
+
+<span class="kw">def</span> <span class="fn">search_web</span>(query: <span class="type">str</span>, max_results: <span class="type">int</span> = <span class="num">5</span>) -> <span class="type">str</span>:
+    <span class="str">"""Search the live web with DuckDuckGo and return formatted snippets."""</span>
+    cleaned = query.strip()
+    <span class="kw">if not</span> cleaned:
+        <span class="kw">return</span> <span class="str">"Error: search query cannot be empty."</span>
+
+    <span class="kw">with</span> <span class="type">DDGS</span>() <span class="kw">as</span> ddgs:
+        results = <span class="type">list</span>(ddgs.text(cleaned, max_results=max_results))
+
+    <span class="kw">if not</span> results:
+        <span class="kw">return</span> f<span class="str">"No search results found for '{cleaned}'."</span>
+
+    lines = []
+    <span class="kw">for</span> i, item <span class="kw">in</span> enumerate(results, start=<span class="num">1</span>):
+        title = item.get(<span class="str">"title"</span>, <span class="str">"Untitled"</span>)
+        url = item.get(<span class="str">"href"</span>, <span class="str">""</span>)
+        snippet = item.get(<span class="str">"body"</span>, <span class="str">""</span>)
+        lines.append(f<span class="str">"{i}. {title}\n   URL: {url}\n   Snippet: {snippet}"</span>)
+    <span class="kw">return</span> <span class="str">"\n\n"</span>.join(lines)</code></pre>
+        </div>
+
+        <h2>Walkthrough: <code>src/tools/web_fetch.py</code></h2>
+        <p>
+          Search snippets are great for discovery, but deep research needs full article text. Feeding raw HTML straight into an LLM wastes thousands of tokens on navbars, ads, and scripts. Our <code>fetch_web_page</code> tool solves three problems at once:
+        </p>
+        <ol>
+          <li><strong>Safety validation (<code>validate_url</code>):</strong> Only allows <code>http://</code> and <code>https://</code> schemes and blocks non-web URLs like <code>file://</code> or <code>javascript:</code>.</li>
+          <li><strong>Clean extraction:</strong> Downloads the page asynchronously with <code>httpx</code>, extracts the main article body using <code>trafilatura</code>, and falls back to <code>BeautifulSoup</code> if <code>trafilatura</code> returns empty text.</li>
+          <li><strong>Context truncation:</strong> Caps output at <code>max_chars</code> (default <code>MAX_FETCH_CHARS=8000</code>) so a single giant Wikipedia page never overflows your local model's context window.</li>
+        </ol>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span class="code-filename">src/tools/web_fetch.py (excerpt) <span class="code-lang">python</span></span>
+          </div>
+          <pre><code><span class="kw">from</span> urllib.parse <span class="kw">import</span> urlparse
+<span class="kw">import</span> httpx
+<span class="kw">import</span> trafilatura
+<span class="kw">from</span> bs4 <span class="kw">import</span> <span class="type">BeautifulSoup</span>
+
+
+<span class="kw">def</span> <span class="fn">validate_url</span>(url: <span class="type">str</span>) -> <span class="type">str</span>:
+    parsed = urlparse(url.strip())
+    <span class="kw">if</span> parsed.scheme <span class="kw">not in</span> (<span class="str">"http"</span>, <span class="str">"https"</span>) <span class="kw">or not</span> parsed.netloc:
+        <span class="kw">raise</span> <span class="type">ValueError</span>(f<span class="str">"Invalid or unsupported URL scheme: {url}"</span>)
+    <span class="kw">return</span> url.strip()
+
+
+<span class="kw">async def</span> <span class="fn">fetch_web_page</span>(url: <span class="type">str</span>, max_chars: <span class="type">int</span> = <span class="num">8000</span>) -> <span class="type">str</span>:
+    safe_url = validate_url(url)
+    <span class="kw">async with</span> httpx.<span class="type">AsyncClient</span>(follow_redirects=<span class="kw">True</span>, timeout=<span class="num">12.0</span>) <span class="kw">as</span> client:
+        resp = <span class="kw">await</span> client.get(safe_url, headers={<span class="str">"User-Agent"</span>: <span class="str">"AI-Agent-Builder/0.1"</span>})
+        resp.raise_for_status()
+
+    html = resp.text
+    text = trafilatura.extract(html) <span class="kw">or</span> <span class="str">""</span>
+    <span class="kw">if not</span> text.strip():
+        <span class="cmt"># Fallback for pages trafilatura skips (e.g., docs/tables)</span>
+        soup = <span class="type">BeautifulSoup</span>(html, <span class="str">"html.parser"</span>)
+        <span class="kw">for</span> tag <span class="kw">in</span> soup([<span class="str">"script"</span>, <span class="str">"style"</span>, <span class="str">"noscript"</span>]):
+            tag.decompose()
+        text = <span class="str">" "</span>.join(soup.get_text(separator=<span class="str">" "</span>).split())
+
+    <span class="kw">if</span> len(text) > max_chars:
+        text = text[:max_chars] + <span class="str">"\n\n[Truncated to fit context window]"</span>
+    <span class="kw">return</span> text</code></pre>
+        </div>
+
+        <div class="callout try-it">
+          <div class="callout-title">Try It Yourself: Adding a Custom Tool</div>
+          <p>
+            Because <code>ToolRegistry</code> auto-generates JSON Schemas from type hints and docstrings, adding a new tool takes ~5 lines of Python. Try adding a <code>get_current_date() -> str</code> tool in <code>create_default_registry</code> so your agent always knows today's date when searching for recent news!
+          </p>
+        </div>
+
+        <section class="quiz-section" aria-label="Chapter 03 Quiz">
+          <div class="quiz-header">
+            <h2>Check Your Understanding</h2>
+            <span class="quiz-score">Score: 0 / 3</span>
+          </div>
+
+          <div class="quiz-card" data-quiz="ch03-q1" data-answer="b" data-explanation="Tool schemas are JSON descriptions sent alongside the prompt. The LLM returns a structured tool call request, and our Python code executes it and sends the output back as a tool message.">
+            <p class="quiz-question">1. What does the LLM actually return when it decides to call <code>search_web</code>?</p>
+            <div class="quiz-options">
+              <button class="quiz-option" type="button" data-option="a"><span class="quiz-option-key">a</span><span>The live DuckDuckGo HTML results fetched directly by the model.</span></button>
+              <button class="quiz-option" type="button" data-option="b"><span class="quiz-option-key">b</span><span>A structured JSON request containing the tool name and arguments for Python to execute.</span></button>
+              <button class="quiz-option" type="button" data-option="c"><span class="quiz-option-key">c</span><span>Compiled Python bytecode to run in the browser.</span></button>
+            </div>
+            <div class="quiz-feedback"></div>
+          </div>
+
+          <div class="quiz-card" data-quiz="ch03-q2" data-answer="a" data-explanation="validate_url ensures only http:// and https:// URLs with a valid host are requested, preventing local file:// reads or malformed URL schemes.">
+            <p class="quiz-question">2. Why does <code>fetch_web_page</code> call <code>validate_url(url)</code> before fetching?</p>
+            <div class="quiz-options">
+              <button class="quiz-option" type="button" data-option="a"><span class="quiz-option-key">a</span><span>To allow only valid <code>http</code>/<code>https</code> URLs and block unsafe schemes like <code>file://</code>.</span></button>
+              <button class="quiz-option" type="button" data-option="b"><span class="quiz-option-key">b</span><span>To automatically shorten URLs with a link shortener.</span></button>
+              <button class="quiz-option" type="button" data-option="c"><span class="quiz-option-key">c</span><span>To convert PDFs into Markdown inside <code>urllib</code>.</span></button>
+            </div>
+            <div class="quiz-feedback"></div>
+          </div>
+
+          <div class="quiz-card" data-quiz="ch03-q3" data-answer="c" data-explanation="Raw HTML wastes tokens on boilerplate, and huge pages can overflow a local model's context window. trafilatura extracts clean prose, BeautifulSoup catches edge cases, and max_chars truncates safely.">
+            <p class="quiz-question">3. Why do we pair <code>trafilatura</code> with a BeautifulSoup fallback and <code>max_chars</code> truncation?</p>
+            <div class="quiz-options">
+              <button class="quiz-option" type="button" data-option="a"><span class="quiz-option-key">a</span><span>Because <code>httpx</code> cannot download UTF-8 text without both libraries.</span></button>
+              <button class="quiz-option" type="button" data-option="b"><span class="quiz-option-key">b</span><span>To bypass paywalls and authentication screens automatically.</span></button>
+              <button class="quiz-option" type="button" data-option="c"><span class="quiz-option-key">c</span><span>To strip noisy HTML, still recover text on pages trafilatura skips, and protect the LLM context window.</span></button>
+            </div>
+            <div class="quiz-feedback"></div>
+          </div>
+        </section>
+
+        <div class="completion-bar">
+          <label class="completion-label">
+            <input type="checkbox" data-complete-chapter="03" />
+            <span>Mark Chapter 03 complete</span>
+          </label>
+          <span class="completion-hint">Saved automatically in your browser</span>
+        </div>
+
+        <nav class="chapter-nav" aria-label="Chapter pagination">
+          <a class="chapter-nav-card" href="02-llm-provider.html">
+            <span class="chapter-nav-dir">← Previous</span>
+            <span class="chapter-nav-title">Chapter 02: Multi-Model LLM &amp; Memory</span>
+          </a>
+          <a class="chapter-nav-card next" href="04-agent-loop-and-guardrails.html">
+            <span class="chapter-nav-dir">Next →</span>
+            <span class="chapter-nav-title">Chapter 04: Agent Loop &amp; Guardrails</span>
+          </a>
+        </nav>
+
+        <footer class="page-footer">
+          <span>AI Agent Builder · Chapter 03</span>
+          <a href="/">Open Chat UI →</a>
+        </footer>
+      </div>
+    </main>
+  </div>
+
+  <script src="../assets/app.js"></script>
+</body>
+</html>

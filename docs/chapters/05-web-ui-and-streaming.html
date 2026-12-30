@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chapter 05: Web UI &amp; SSE Streaming — AI Agent Builder</title>
+  <link rel="stylesheet" href="../assets/style.css" />
+</head>
+<body>
+  <header class="mobile-header">
+    <div class="mobile-header-left">
+      <button class="icon-btn" type="button" data-sidebar-toggle aria-label="Toggle navigation" aria-expanded="false">☰</button>
+      <a class="mobile-brand" href="../index.html">AI Agent Builder</a>
+    </div>
+    <button class="theme-toggle" type="button" data-theme-toggle aria-label="Switch theme">
+      <span class="theme-icon">☾</span>
+      <span class="theme-label">Dark</span>
+    </button>
+  </header>
+
+  <div class="sidebar-backdrop"></div>
+
+  <div class="layout">
+    <aside class="sidebar" aria-label="Course navigation">
+      <div class="sidebar-header">
+        <a class="brand" href="../index.html">
+          <span class="brand-icon">A</span>
+          <span>
+            AI Agent Builder
+            <span class="brand-sub">Capstone Learning Portal</span>
+          </span>
+        </a>
+      </div>
+
+      <div class="sidebar-progress">
+        <div class="progress-header">
+          <span>Course Progress</span>
+          <span class="progress-count" data-progress-count>0 / 6</span>
+        </div>
+        <div class="progress-track">
+          <div class="progress-fill" data-progress-fill></div>
+        </div>
+      </div>
+
+      <nav class="sidebar-nav">
+        <div class="nav-label">Start Here</div>
+        <a class="nav-link" href="../index.html">
+          <span class="nav-num">⌂</span>
+          <span class="nav-title">Overview &amp; Setup</span>
+        </a>
+
+        <div class="nav-label">Chapters</div>
+        <a class="nav-link" href="01-foundations.html" data-chapter="01">
+          <span class="nav-num">01</span>
+          <span class="nav-title">Agent Foundations &amp; Config</span>
+        </a>
+        <a class="nav-link" href="02-llm-provider.html" data-chapter="02">
+          <span class="nav-num">02</span>
+          <span class="nav-title">Multi-Model LLM &amp; Memory</span>
+        </a>
+        <a class="nav-link" href="03-tools-and-schemas.html" data-chapter="03">
+          <span class="nav-num">03</span>
+          <span class="nav-title">Tools &amp; JSON Schemas</span>
+        </a>
+        <a class="nav-link" href="04-agent-loop-and-guardrails.html" data-chapter="04">
+          <span class="nav-num">04</span>
+          <span class="nav-title">Agent Loop &amp; Guardrails</span>
+        </a>
+        <a class="nav-link active" href="05-web-ui-and-streaming.html" data-chapter="05">
+          <span class="nav-num">05</span>
+          <span class="nav-title">Web UI &amp; SSE Streaming</span>
+        </a>
+        <a class="nav-link" href="06-testing-and-next-steps.html" data-chapter="06">
+          <span class="nav-num">06</span>
+          <span class="nav-title">Testing &amp; Next Steps</span>
+        </a>
+      </nav>
+
+      <div class="sidebar-footer">
+        <a class="sidebar-chat-link" href="/">← Chat UI</a>
+        <button class="theme-toggle" type="button" data-theme-toggle aria-label="Switch theme">
+          <span class="theme-icon">☾</span>
+          <span class="theme-label">Dark</span>
+        </button>
+      </div>
+    </aside>
+
+    <main class="main">
+      <div class="content">
+        <div class="breadcrumb">
+          <a href="../index.html">Portal</a>
+          <span>/</span>
+          <span>Chapter 05</span>
+        </div>
+
+        <span class="chapter-badge">Chapter 05 · Backend &amp; UI</span>
+        <h1>FastAPI Server, Live Web UI &amp; SSE Streaming</h1>
+        <p class="lead">
+          Research agents can take 10–30 seconds to search, fetch pages, and synthesize citations. Learn why Server-Sent Events (SSE) give you instant observability without WebSocket complexity — and how our FastAPI backend serves both the Chat UI and this Learning Portal from one process.
+        </p>
+
+        <div class="meta-pills">
+          <span class="meta-pill">⏱ ~12 min read</span>
+          <span class="meta-pill">📁 <code>src/server.py</code></span>
+          <span class="meta-pill">📁 <code>web/</code></span>
+        </div>
+
+        <h2>Why Server-Sent Events (SSE)?</h2>
+        <p>When building a streaming agent UI, you have three common transport options:</p>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Approach</th>
+                <th>UX During Research</th>
+                <th>Complexity</th>
+                <th>Fit for Our Agent</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Blocking HTTP POST</strong></td>
+                <td>Blank spinner for 20s — feels broken</td>
+                <td>Lowest</td>
+                <td>Poor (zero live trace)</td>
+              </tr>
+              <tr>
+                <td><strong>WebSockets</strong></td>
+                <td>Real-time two-way streaming</td>
+                <td>High (stateful upgrade, reconnect logic)</td>
+                <td>Overkill (only server→client needs streaming)</td>
+              </tr>
+              <tr>
+                <td><strong>Server-Sent Events (SSE)</strong></td>
+                <td>Live step-by-step trace &amp; timings</td>
+                <td>Low (standard HTTP <code>text/event-stream</code>)</td>
+                <td><strong>Ideal match!</strong></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="diagram-card">
+          <svg viewBox="0 0 740 270" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="SSE streaming sequence diagram from Browser to FastAPI to ResearchAgent">
+            <defs>
+              <marker id="seq-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#4f46e5"/>
+              </marker>
+              <marker id="seq-sse" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#059669"/>
+              </marker>
+            </defs>
+
+            <!-- Lifelines headers -->
+            <rect x="45" y="14" width="130" height="36" rx="8" fill="var(--surface-elevated)" stroke="var(--accent)" stroke-width="1.8"/>
+            <text x="110" y="37" text-anchor="middle" font-size="12" font-weight="700" fill="var(--text)">Browser (web/)</text>
+
+            <rect x="305" y="14" width="130" height="36" rx="8" fill="var(--surface-elevated)" stroke="var(--border-strong)" stroke-width="1.8"/>
+            <text x="370" y="37" text-anchor="middle" font-size="12" font-weight="700" fill="var(--text)">FastAPI Server</text>
+
+            <rect x="565" y="14" width="130" height="36" rx="8" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="1.8"/>
+            <text x="630" y="37" text-anchor="middle" font-size="12" font-weight="700" fill="var(--text)">ResearchAgent</text>
+
+            <!-- Vertical lifelines -->
+            <line x1="110" y1="50" x2="110" y2="255" stroke="var(--border-strong)" stroke-width="1.5" stroke-dasharray="4 4"/>
+            <line x1="370" y1="50" x2="370" y2="255" stroke="var(--border-strong)" stroke-width="1.5" stroke-dasharray="4 4"/>
+            <line x1="630" y1="50" x2="630" y2="255" stroke="var(--border-strong)" stroke-width="1.5" stroke-dasharray="4 4"/>
+
+            <!-- Step 1: POST -->
+            <line x1="110" y1="80" x2="368" y2="80" stroke="#4f46e5" stroke-width="1.8" marker-end="url(#seq-arrow)"/>
+            <text x="239" y="73" text-anchor="middle" font-size="10.5" font-weight="600" fill="var(--accent)">POST /api/chat (JSON + AbortSignal)</text>
+
+            <!-- Step 2: run_stream -->
+            <line x1="370" y1="102" x2="628" y2="102" stroke="#4f46e5" stroke-width="1.8" marker-end="url(#seq-arrow)"/>
+            <text x="499" y="95" text-anchor="middle" font-size="10" fill="var(--text-secondary)">async for event in run_stream()</text>
+
+            <!-- Step 3: status -->
+            <line x1="630" y1="130" x2="372" y2="130" stroke="#059669" stroke-width="1.6" stroke-dasharray="4 3" marker-end="url(#seq-sse)"/>
+            <line x1="370" y1="130" x2="112" y2="130" stroke="#059669" stroke-width="1.6" stroke-dasharray="4 3" marker-end="url(#seq-sse)"/>
+            <text x="240" y="123" text-anchor="middle" font-size="10" fill="#059669">event: status (Thinking step 1...)</text>
+
+            <!-- Step 4: tool_call -->
+            <line x1="630" y1="162" x2="112" y2="162" stroke="#059669" stroke-width="1.6" stroke-dasharray="4 3" marker-end="url(#seq-sse)"/>
+            <text x="240" y="155" text-anchor="middle" font-size="10" fill="#059669">event: tool_call (search_web)</text>
+
+            <!-- Step 5: tool_result -->
+            <line x1="630" y1="194" x2="112" y2="194" stroke="#059669" stroke-width="1.6" stroke-dasharray="4 3" marker-end="url(#seq-sse)"/>
+            <text x="240" y="187" text-anchor="middle" font-size="10" fill="#059669">event: tool_result (842ms, preview)</text>
+
+            <!-- Step 6: final -->
+            <line x1="630" y1="228" x2="112" y2="228" stroke="#059669" stroke-width="2" marker-end="url(#seq-sse)"/>
+            <text x="240" y="221" text-anchor="middle" font-size="10.5" font-weight="700" fill="#059669">event: final (Markdown + citations)</text>
+          </svg>
+          <div class="diagram-caption">Figure 5.1 — One HTTP POST opens a streaming response that pushes each <code>AgentEvent</code> to the browser as soon as it happens.</div>
+        </div>
+
+        <h2>Walkthrough: <code>src/server.py</code></h2>
+        <p>
+          Our FastAPI server ties everything together: it instantiates <code>Settings</code>, <code>LLMProvider</code>, <code>InMemoryConversation</code>, <code>ToolRegistry</code>, and <code>ResearchAgent</code>, exposes the streaming API routes, and mounts both static apps cleanly.
+        </p>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span class="code-filename">src/server.py (excerpt) <span class="code-lang">python</span></span>
+          </div>
+          <pre><code><span class="kw">from</span> fastapi <span class="kw">import</span> <span class="type">FastAPI</span>
+<span class="kw">from</span> fastapi.responses <span class="kw">import</span> <span class="type">StreamingResponse</span>
+<span class="kw">from</span> fastapi.staticfiles <span class="kw">import</span> <span class="type">StaticFiles</span>
+
+<span class="cmt"># Notice: FastAPI Swagger docs live at /api/docs so /learn/ serves our portal!</span>
+app = <span class="type">FastAPI</span>(title=<span class="str">"AI Agent Builder"</span>, docs_url=<span class="str">"/api/docs"</span>)
+
+
+<span class="dec">@app.post</span>(<span class="str">"/api/chat"</span>)
+<span class="kw">async def</span> <span class="fn">chat</span>(req: <span class="type">ChatRequest</span>) -> <span class="type">StreamingResponse</span>:
+    <span class="kw">async def</span> <span class="fn">event_stream</span>():
+        <span class="kw">async for</span> event <span class="kw">in</span> agent.run_stream(req.session_id, req.message):
+            <span class="kw">yield</span> event.to_sse()
+
+    <span class="kw">return</span> <span class="type">StreamingResponse</span>(
+        event_stream(),
+        media_type=<span class="str">"text/event-stream"</span>,
+        headers={
+            <span class="str">"Cache-Control"</span>: <span class="str">"no-cache"</span>,
+            <span class="str">"Connection"</span>: <span class="str">"keep-alive"</span>,
+        },
+    )
+
+
+<span class="cmt"># Static mounts (order matters: mount /learn BEFORE root /)</span>
+app.mount(<span class="str">"/learn"</span>, <span class="type">StaticFiles</span>(directory=<span class="str">"docs"</span>, html=<span class="kw">True</span>), name=<span class="str">"learn"</span>)
+app.mount(<span class="str">"/"</span>, <span class="type">StaticFiles</span>(directory=<span class="str">"web"</span>, html=<span class="kw">True</span>), name=<span class="str">"web"</span>)</code></pre>
+        </div>
+
+        <div class="callout warning">
+          <div class="callout-title">Warning / Gotcha: Static Mount Order Matters in FastAPI</div>
+          <p>
+            Always mount specific paths like <code>/learn</code> <strong>before</strong> mounting the catch-all root path <code>/</code>. If <code>/</code> comes first, Starlette intercepts requests for <code>/learn/</code> and returns a 404 from the <code>web/</code> folder!
+          </p>
+        </div>
+
+        <h2>Walkthrough: The Live Browser UI (<code>web/</code>)</h2>
+        <p>
+          The browser chat interface uses plain HTML, CSS, and vanilla JavaScript — zero build step required. Three patterns make it feel snappy and safe:
+        </p>
+        <ol>
+          <li><strong>Live collapsible trace panel:</strong> Every <code>status</code>, <code>tool_call</code>, and <code>tool_result</code> event appends directly inside an expandable <code>&lt;details&gt;</code> trace box showing tool arguments and execution time in milliseconds.</li>
+          <li><strong>Safe Markdown + citation rendering:</strong> Escapes raw HTML first to prevent XSS attacks from untrusted web pages, then renders headings, bold text, code blocks, and clickable <code>http/https</code> citation links.</li>
+          <li><strong><code>AbortController</code> stop button:</strong> Lets the user cancel a slow local research run mid-stream, immediately aborting the HTTP fetch and freeing up the UI.</li>
+        </ol>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span class="code-filename">web/app.js (SSE consumer pattern) <span class="code-lang">javascript</span></span>
+          </div>
+          <pre><code><span class="kw">const</span> controller = <span class="kw">new</span> <span class="type">AbortController</span>();
+<span class="kw">const</span> response = <span class="kw">await</span> fetch(<span class="str">"/api/chat"</span>, {
+  method: <span class="str">"POST"</span>,
+  headers: { <span class="str">"Content-Type"</span>: <span class="str">"application/json"</span> },
+  body: JSON.stringify({ session_id: sessionId, message: text }),
+  signal: controller.signal,
+});
+
+<span class="kw">const</span> reader = response.body.getReader();
+<span class="kw">const</span> decoder = <span class="kw">new</span> <span class="type">TextDecoder</span>();
+<span class="kw">let</span> buffer = <span class="str">""</span>;
+
+<span class="kw">while</span> (<span class="kw">true</span>) {
+  <span class="kw">const</span> { value, done } = <span class="kw">await</span> reader.read();
+  <span class="kw">if</span> (done) <span class="kw">break</span>;
+  buffer += decoder.decode(value, { stream: <span class="kw">true</span> });
+
+  <span class="cmt">// Split complete SSE frames on blank line</span>
+  <span class="kw">const</span> frames = buffer.split(<span class="str">"\n\n"</span>);
+  buffer = frames.pop();
+  <span class="kw">for</span> (<span class="kw">const</span> frame <span class="kw">of</span> frames) {
+    handleSSEFrame(frame);
+  }
+}</code></pre>
+        </div>
+
+        <div class="callout try-it">
+          <div class="callout-title">Try It Yourself: Watch a Live Trace</div>
+          <p>
+            Open the <a href="/">Chat UI</a> and ask: <em>"Compare the main differences between PydanticAI and LangGraph in 2026 with sources."</em> Expand the live trace panel as it runs to watch <code>search_web</code> and <code>fetch_web_page</code> execute in real time, then try clicking <strong>Stop</strong> on a follow-up question to see <code>AbortController</code> in action.
+          </p>
+        </div>
+
+        <section class="quiz-section" aria-label="Chapter 05 Quiz">
+          <div class="quiz-header">
+            <h2>Check Your Understanding</h2>
+            <span class="quiz-score">Score: 0 / 3</span>
+          </div>
+
+          <div class="quiz-card" data-quiz="ch05-q1" data-answer="b" data-explanation="SSE streams one-way server-to-client updates over standard HTTP text/event-stream, giving live trace observability without WebSocket upgrade or reconnection overhead.">
+            <p class="quiz-question">1. Why did we choose Server-Sent Events (SSE) over WebSockets for streaming agent traces?</p>
+            <div class="quiz-options">
+              <button class="quiz-option" type="button" data-option="a"><span class="quiz-option-key">a</span><span>WebSockets cannot send JSON text to browsers.</span></button>
+              <button class="quiz-option" type="button" data-option="b"><span class="quiz-option-key">b</span><span>SSE provides lightweight one-way streaming over plain HTTP without stateful WebSocket complexity.</span></button>
+              <button class="quiz-option" type="button" data-option="c"><span class="quiz-option-key">c</span><span>FastAPI does not support async generators with WebSockets.</span></button>
+            </div>
+            <div class="quiz-feedback"></div>
+          </div>
+
+          <div class="quiz-card" data-quiz="ch05-q2" data-answer="a" data-explanation="Mounting / before /learn causes Starlette to match the root mount first, resulting in 404 errors when trying to visit /learn/.">
+            <p class="quiz-question">2. In <code>src/server.py</code>, why must <code>app.mount("/learn", ...)</code> appear before <code>app.mount("/", ...)</code>?</p>
+            <div class="quiz-options">
+              <button class="quiz-option" type="button" data-option="a"><span class="quiz-option-key">a</span><span>Otherwise the root <code>/</code> static mount intercepts requests intended for <code>/learn/</code>.</span></button>
+              <button class="quiz-option" type="button" data-option="b"><span class="quiz-option-key">b</span><span>Because Python requires alphabetical ordering of route strings.</span></button>
+              <button class="quiz-option" type="button" data-option="c"><span class="quiz-option-key">c</span><span>So that <code>/learn/</code> automatically gets HTTPS enabled.</span></button>
+            </div>
+            <div class="quiz-feedback"></div>
+          </div>
+
+          <div class="quiz-card" data-quiz="ch05-q3" data-answer="c" data-explanation="Passing an AbortController signal to fetch() lets the user immediately cancel an in-flight SSE stream from the UI.">
+            <p class="quiz-question">3. What role does <code>AbortController</code> play in the browser UI?</p>
+            <div class="quiz-options">
+              <button class="quiz-option" type="button" data-option="a"><span class="quiz-option-key">a</span><span>It parses Markdown headings and citations into HTML.</span></button>
+              <button class="quiz-option" type="button" data-option="b"><span class="quiz-option-key">b</span><span>It persists chat history in <code>localStorage</code>.</span></button>
+              <button class="quiz-option" type="button" data-option="c"><span class="quiz-option-key">c</span><span>It lets the user cancel an in-progress streaming request immediately.</span></button>
+            </div>
+            <div class="quiz-feedback"></div>
+          </div>
+        </section>
+
+        <div class="completion-bar">
+          <label class="completion-label">
+            <input type="checkbox" data-complete-chapter="05" />
+            <span>Mark Chapter 05 complete</span>
+          </label>
+          <span class="completion-hint">Saved automatically in your browser</span>
+        </div>
+
+        <nav class="chapter-nav" aria-label="Chapter pagination">
+          <a class="chapter-nav-card" href="04-agent-loop-and-guardrails.html">
+            <span class="chapter-nav-dir">← Previous</span>
+            <span class="chapter-nav-title">Chapter 04: Agent Loop &amp; Guardrails</span>
+          </a>
+          <a class="chapter-nav-card next" href="06-testing-and-next-steps.html">
+            <span class="chapter-nav-dir">Next →</span>
+            <span class="chapter-nav-title">Chapter 06: Testing &amp; Next Steps</span>
+          </a>
+        </nav>
+
+        <footer class="page-footer">
+          <span>AI Agent Builder · Chapter 05</span>
+          <a href="/">Open Chat UI →</a>
+        </footer>
+      </div>
+    </main>
+  </div>
+
+  <script src="../assets/app.js"></script>
+</body>
+</html>

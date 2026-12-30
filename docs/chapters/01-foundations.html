@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chapter 01: Agent Foundations &amp; Config — AI Agent Builder</title>
+  <link rel="stylesheet" href="../assets/style.css" />
+</head>
+<body>
+  <header class="mobile-header">
+    <div class="mobile-header-left">
+      <button class="icon-btn" type="button" data-sidebar-toggle aria-label="Toggle navigation" aria-expanded="false">☰</button>
+      <a class="mobile-brand" href="../index.html">AI Agent Builder</a>
+    </div>
+    <button class="theme-toggle" type="button" data-theme-toggle aria-label="Switch theme">
+      <span class="theme-icon">☾</span>
+      <span class="theme-label">Dark</span>
+    </button>
+  </header>
+
+  <div class="sidebar-backdrop"></div>
+
+  <div class="layout">
+    <aside class="sidebar" aria-label="Course navigation">
+      <div class="sidebar-header">
+        <a class="brand" href="../index.html">
+          <span class="brand-icon">A</span>
+          <span>
+            AI Agent Builder
+            <span class="brand-sub">Capstone Learning Portal</span>
+          </span>
+        </a>
+      </div>
+
+      <div class="sidebar-progress">
+        <div class="progress-header">
+          <span>Course Progress</span>
+          <span class="progress-count" data-progress-count>0 / 6</span>
+        </div>
+        <div class="progress-track">
+          <div class="progress-fill" data-progress-fill></div>
+        </div>
+      </div>
+
+      <nav class="sidebar-nav">
+        <div class="nav-label">Start Here</div>
+        <a class="nav-link" href="../index.html">
+          <span class="nav-num">⌂</span>
+          <span class="nav-title">Overview &amp; Setup</span>
+        </a>
+
+        <div class="nav-label">Chapters</div>
+        <a class="nav-link active" href="01-foundations.html" data-chapter="01">
+          <span class="nav-num">01</span>
+          <span class="nav-title">Agent Foundations &amp; Config</span>
+        </a>
+        <a class="nav-link" href="02-llm-provider.html" data-chapter="02">
+          <span class="nav-num">02</span>
+          <span class="nav-title">Multi-Model LLM &amp; Memory</span>
+        </a>
+        <a class="nav-link" href="03-tools-and-schemas.html" data-chapter="03">
+          <span class="nav-num">03</span>
+          <span class="nav-title">Tools &amp; JSON Schemas</span>
+        </a>
+        <a class="nav-link" href="04-agent-loop-and-guardrails.html" data-chapter="04">
+          <span class="nav-num">04</span>
+          <span class="nav-title">Agent Loop &amp; Guardrails</span>
+        </a>
+        <a class="nav-link" href="05-web-ui-and-streaming.html" data-chapter="05">
+          <span class="nav-num">05</span>
+          <span class="nav-title">Web UI &amp; SSE Streaming</span>
+        </a>
+        <a class="nav-link" href="06-testing-and-next-steps.html" data-chapter="06">
+          <span class="nav-num">06</span>
+          <span class="nav-title">Testing &amp; Next Steps</span>
+        </a>
+      </nav>
+
+      <div class="sidebar-footer">
+        <a class="sidebar-chat-link" href="/">← Chat UI</a>
+        <button class="theme-toggle" type="button" data-theme-toggle aria-label="Switch theme">
+          <span class="theme-icon">☾</span>
+          <span class="theme-label">Dark</span>
+        </button>
+      </div>
+    </aside>
+
+    <main class="main">
+      <div class="content">
+        <div class="breadcrumb">
+          <a href="../index.html">Portal</a>
+          <span>/</span>
+          <span>Chapter 01</span>
+        </div>
+
+        <span class="chapter-badge">Chapter 01 · Foundations</span>
+        <h1>Agent Foundations &amp; Configuration</h1>
+        <p class="lead">
+          Understand what separates a true AI agent from a plain chatbot, learn the four-stage agentic loop, explore our repository layout, and configure the system cleanly with Pydantic <code>Settings</code>.
+        </p>
+
+        <div class="meta-pills">
+          <span class="meta-pill">⏱ ~10 min read</span>
+          <span class="meta-pill">📁 <code>src/config.py</code></span>
+          <span class="meta-pill">📁 <code>.env.example</code></span>
+        </div>
+
+        <h2>Chatbot vs. AI Agent</h2>
+        <p>
+          A standard chatbot takes your prompt, runs <strong>one</strong> forward pass through a language model, and returns text drawn solely from its frozen training weights. If you ask it about something published this morning or ask it to verify a fact across three articles, it has to guess.
+        </p>
+        <p>
+          An <strong>AI agent</strong> wraps that same language model in a <strong>control loop with tools</strong>. It can decide whether it already knows the answer, call a tool (like web search or page fetching), read the real-world output, decide if it needs another step, and repeat until it can produce a grounded, cited answer.
+        </p>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Dimension</th>
+                <th>Plain Chatbot</th>
+                <th>AI Research Agent (Our App)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>LLM Calls per Turn</strong></td>
+                <td>Always exactly 1</td>
+                <td>1 to <code>MAX_STEPS</code> (decided dynamically)</td>
+              </tr>
+              <tr>
+                <td><strong>External World Access</strong></td>
+                <td>None — static training weights</td>
+                <td>Live tools: <code>search_web</code>, <code>fetch_web_page</code></td>
+              </tr>
+              <tr>
+                <td><strong>Control Flow</strong></td>
+                <td>Linear (Prompt → Completion)</td>
+                <td>Iterative loop with guardrails &amp; fallbacks</td>
+              </tr>
+              <tr>
+                <td><strong>Observability</strong></td>
+                <td>Just the final text</td>
+                <td>Live trace of thoughts, tool calls, timings, and errors</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="callout mental-model">
+          <div class="callout-title">Mental Model: The Core Agent Loop</div>
+          <p>
+            Almost every modern agent — from a 100-line Python script to production coding agents — follows the same four-stage cycle: <strong>Perception → Reasoning → Action → Observation</strong>. The LLM is the <em>reasoning engine</em>; Python is the <em>body</em> that safely executes actions and feeds observations back.
+          </p>
+        </div>
+
+        <div class="diagram-card">
+          <svg viewBox="0 0 740 240" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Perception Reasoning Action Observation agent loop diagram">
+            <defs>
+              <marker id="loop-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#4f46e5"/>
+              </marker>
+            </defs>
+
+            <!-- Boxes -->
+            <rect x="20" y="55" width="150" height="82" rx="10" fill="var(--surface-elevated)" stroke="var(--info)" stroke-width="2"/>
+            <text x="95" y="84" text-anchor="middle" font-size="13" font-weight="700" fill="var(--info)">1. Perception</text>
+            <text x="95" y="104" text-anchor="middle" font-size="11" fill="var(--text-secondary)">User prompt +</text>
+            <text x="95" y="120" text-anchor="middle" font-size="11" fill="var(--text-secondary)">history + tool results</text>
+
+            <rect x="205" y="55" width="150" height="82" rx="10" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="2"/>
+            <text x="280" y="84" text-anchor="middle" font-size="13" font-weight="700" fill="var(--accent)">2. Reasoning</text>
+            <text x="280" y="104" text-anchor="middle" font-size="11" fill="var(--text-secondary)">LLM decides:</text>
+            <text x="280" y="120" text-anchor="middle" font-size="11" fill="var(--text-secondary)">call tool or answer?</text>
+
+            <rect x="390" y="55" width="150" height="82" rx="10" fill="var(--surface-elevated)" stroke="#059669" stroke-width="2"/>
+            <text x="465" y="84" text-anchor="middle" font-size="13" font-weight="700" fill="#059669">3. Action</text>
+            <text x="465" y="104" text-anchor="middle" font-size="11" fill="var(--text-secondary)">Python executes</text>
+            <text x="465" y="120" text-anchor="middle" font-size="11" fill="var(--text-secondary)">search_web / fetch</text>
+
+            <rect x="575" y="55" width="145" height="82" rx="10" fill="var(--surface-elevated)" stroke="#7c3aed" stroke-width="2"/>
+            <text x="647" y="84" text-anchor="middle" font-size="13" font-weight="700" fill="#7c3aed">4. Observation</text>
+            <text x="647" y="104" text-anchor="middle" font-size="11" fill="var(--text-secondary)">Output appended as</text>
+            <text x="647" y="120" text-anchor="middle" font-size="11" fill="var(--text-secondary)">role: "tool" message</text>
+
+            <!-- Forward arrows -->
+            <line x1="170" y1="96" x2="203" y2="96" stroke="#4f46e5" stroke-width="2" marker-end="url(#loop-arrow)"/>
+            <line x1="355" y1="96" x2="388" y2="96" stroke="#4f46e5" stroke-width="2" marker-end="url(#loop-arrow)"/>
+            <line x1="540" y1="96" x2="573" y2="96" stroke="#4f46e5" stroke-width="2" marker-end="url(#loop-arrow)"/>
+
+            <!-- Feedback loop -->
+            <path d="M 647 137 L 647 192 L 280 192 L 280 140" fill="none" stroke="#4f46e5" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#loop-arrow)"/>
+            <rect x="380" y="177" width="165" height="28" rx="14" fill="var(--surface-elevated)" stroke="var(--border-strong)"/>
+            <text x="462" y="195" text-anchor="middle" font-size="10.5" font-weight="600" fill="var(--text-secondary)">Repeat until done or MAX_STEPS</text>
+
+            <!-- Exit arrow -->
+            <line x1="280" y1="55" x2="280" y2="20" stroke="#059669" stroke-width="2" marker-end="url(#loop-arrow)"/>
+            <text x="372" y="28" text-anchor="middle" font-size="11" font-weight="600" fill="#059669">Final Cited Answer → Stream to UI</text>
+          </svg>
+          <div class="diagram-caption">Figure 1.1 — The Perception → Reasoning → Action → Observation loop powers our research agent until the model emits a final answer or hits a safety cap.</div>
+        </div>
+
+        <h2>Anatomy of Our Project Layout</h2>
+        <p>
+          We keep the repository intentionally compact so you can hold the entire architecture in your head. Every folder maps directly to a chapter in this portal:
+        </p>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span class="code-filename">Repository Layout <span class="code-lang">text</span></span>
+          </div>
+          <pre><code>ai-agent-builder/
+├── .env.example                 <span class="cmt"># Environment template (defaults to LM Studio)</span>
+├── requirements.txt             <span class="cmt"># Minimal Python dependencies</span>
+├── pyproject.toml               <span class="cmt"># pytest &amp; ruff configuration</span>
+├── src/
+│   ├── config.py                <span class="cmt"># Ch 01: Pydantic Settings (single source of truth)</span>
+│   ├── llm/provider.py          <span class="cmt"># Ch 02: Multi-model OpenAI-compatible client</span>
+│   ├── memory/conversation.py   <span class="cmt"># Ch 02: BaseMemory + InMemoryConversation</span>
+│   ├── tools/
+│   │   ├── registry.py          <span class="cmt"># Ch 03: ToolRegistry &amp; @register decorator</span>
+│   │   ├── web_search.py        <span class="cmt"># Ch 03: Free DuckDuckGo search (ddgs)</span>
+│   │   └── web_fetch.py         <span class="cmt"># Ch 03: httpx + trafilatura page extractor</span>
+│   ├── agent/
+│   │   ├── events.py            <span class="cmt"># Ch 04: Structured AgentEvent + to_sse()</span>
+│   │   └── loop.py              <span class="cmt"># Ch 04: ResearchAgent loop &amp; guardrails</span>
+│   └── server.py                <span class="cmt"># Ch 05: FastAPI SSE API &amp; static mounts</span>
+├── web/                         <span class="cmt"># Ch 05: Live browser chat UI (HTML/CSS/JS)</span>
+├── docs/                        <span class="cmt"># This interactive capstone learning portal</span>
+└── tests/                       <span class="cmt"># Ch 06: Offline unit tests with mocked LLMs</span></code></pre>
+        </div>
+
+        <h2>Configuration with Pydantic <code>Settings</code></h2>
+        <p>
+          Hard-coding URLs, model names, or timeouts inside agent logic makes switching between LM Studio, Ollama, and OpenAI painful. Instead, <code>src/config.py</code> defines a typed <code>Settings</code> class using <code>pydantic-settings</code>. It loads values automatically from environment variables and your <code>.env</code> file, validates their types at startup, and provides safe local-first defaults.
+        </p>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span class="code-filename">src/config.py <span class="code-lang">python</span></span>
+          </div>
+          <pre><code><span class="kw">from</span> pydantic_settings <span class="kw">import</span> <span class="type">BaseSettings</span>, <span class="type">SettingsConfigDict</span>
+
+
+<span class="kw">class</span> <span class="type">Settings</span>(<span class="type">BaseSettings</span>):
+    <span class="str">"""Centralized runtime configuration loaded from env vars / .env."""</span>
+
+    model_config = <span class="type">SettingsConfigDict</span>(
+        env_file=<span class="str">".env"</span>,
+        env_file_encoding=<span class="str">"utf-8"</span>,
+        extra=<span class="str">"ignore"</span>,
+    )
+
+    <span class="cmt"># Multi-model OpenAI-compatible endpoint (LM Studio default)</span>
+    llm_base_url: <span class="type">str</span> = <span class="str">"http://localhost:1234/v1"</span>
+    llm_api_key: <span class="type">str</span> = <span class="str">"lm-studio"</span>
+    llm_model: <span class="type">str</span> = <span class="str">"local-model"</span>
+    llm_temperature: <span class="type">float</span> = <span class="num">0.2</span>
+    llm_max_tokens: <span class="type">int</span> = <span class="num">2048</span>
+
+    <span class="cmt"># Agent safety guardrails</span>
+    max_steps: <span class="type">int</span> = <span class="num">6</span>
+    tool_timeout_seconds: <span class="type">float</span> = <span class="num">15.0</span>
+    max_fetch_chars: <span class="type">int</span> = <span class="num">8000</span>
+    max_search_results: <span class="type">int</span> = <span class="num">5</span>
+
+    <span class="cmt"># FastAPI server</span>
+    host: <span class="type">str</span> = <span class="str">"127.0.0.1"</span>
+    port: <span class="type">int</span> = <span class="num">8000</span></code></pre>
+        </div>
+
+        <div class="callout why-choice">
+          <div class="callout-title">Why This Choice? Case-Insensitive Env Mapping &amp; Validation</div>
+          <p>
+            Pydantic Settings automatically maps uppercase environment variables like <code>MAX_STEPS=4</code> to the lowercase Python attribute <code>settings.max_steps</code> (coerced to an <code>int</code>). If someone accidentally sets <code>MAX_STEPS=banana</code>, the app fails loudly at startup with a clear error instead of crashing mid-research.
+          </p>
+        </div>
+
+        <h3>The <code>.env.example</code> Template</h3>
+        <p>
+          Copy <code>.env.example</code> to <code>.env</code> (which is git-ignored so secrets are never committed). Notice how switching providers requires changing only three lines:
+        </p>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span class="code-filename">.env.example <span class="code-lang">dotenv</span></span>
+          </div>
+          <pre><code><span class="cmt"># --- Multi-Model Local-First LLM Config ---</span>
+LLM_BASE_URL=http://localhost:1234/v1
+LLM_API_KEY=lm-studio
+LLM_MODEL=local-model
+
+<span class="cmt"># --- Agent Guardrails ---</span>
+MAX_STEPS=6
+TOOL_TIMEOUT_SECONDS=15
+MAX_FETCH_CHARS=8000
+MAX_SEARCH_RESULTS=5
+LLM_TEMPERATURE=0.2
+LLM_MAX_TOKENS=2048
+
+<span class="cmt"># --- Server ---</span>
+HOST=127.0.0.1
+PORT=8000</code></pre>
+        </div>
+
+        <div class="callout warning">
+          <div class="callout-title">Warning / Gotcha: Never Commit <code>.env</code></div>
+          <p>
+            Even though LM Studio uses a dummy key (<code>lm-studio</code>), you may later add a real OpenAI or Gemini API key to <code>.env</code>. Always keep <code>.env</code> in <code>.gitignore</code> and only commit <code>.env.example</code> with placeholder values.
+          </p>
+        </div>
+
+        <section class="quiz-section" aria-label="Chapter 01 Quiz">
+          <div class="quiz-header">
+            <h2>Check Your Understanding</h2>
+            <span class="quiz-score">Score: 0 / 3</span>
+          </div>
+
+          <div class="quiz-card" data-quiz="ch01-q1" data-answer="b" data-explanation="An AI agent wraps the LLM in a loop where the model can invoke external tools, inspect real-world observations, and decide whether to take another step before replying.">
+            <p class="quiz-question">1. What fundamentally distinguishes an AI agent from a plain chatbot?</p>
+            <div class="quiz-options">
+              <button class="quiz-option" type="button" data-option="a"><span class="quiz-option-key">a</span><span>An agent always uses a larger cloud model with more parameters.</span></button>
+              <button class="quiz-option" type="button" data-option="b"><span class="quiz-option-key">b</span><span>An agent runs in a loop, chooses external tools, reads observations, and iterates toward a goal.</span></button>
+              <button class="quiz-option" type="button" data-option="c"><span class="quiz-option-key">c</span><span>An agent never stores conversation history between turns.</span></button>
+            </div>
+            <div class="quiz-feedback"></div>
+          </div>
+
+          <div class="quiz-card" data-quiz="ch01-q2" data-answer="c" data-explanation="In our loop, Python executes the requested tool during the Action stage and appends the output as a tool-role message (Observation) so the LLM can reason about it on the next pass.">
+            <p class="quiz-question">2. In the Perception → Reasoning → Action → Observation loop, what executes the tool during the Action stage?</p>
+            <div class="quiz-options">
+              <button class="quiz-option" type="button" data-option="a"><span class="quiz-option-key">a</span><span>The LLM runs HTTP requests directly inside its neural network weights.</span></button>
+              <button class="quiz-option" type="button" data-option="b"><span class="quiz-option-key">b</span><span>The browser executes Python code via WebAssembly.</span></button>
+              <button class="quiz-option" type="button" data-option="c"><span class="quiz-option-key">c</span><span>Our Python runtime executes the registered function and returns the result as an observation.</span></button>
+            </div>
+            <div class="quiz-feedback"></div>
+          </div>
+
+          <div class="quiz-card" data-quiz="ch01-q3" data-answer="a" data-explanation="Pydantic Settings validates types at startup and maps uppercase env vars like MAX_STEPS to typed Python fields like settings.max_steps.">
+            <p class="quiz-question">3. Why does <code>src/config.py</code> use Pydantic <code>Settings</code> instead of calling <code>os.getenv()</code> everywhere?</p>
+            <div class="quiz-options">
+              <button class="quiz-option" type="button" data-option="a"><span class="quiz-option-key">a</span><span>Centralized defaults, automatic <code>.env</code> loading, and strict type validation at startup.</span></button>
+              <button class="quiz-option" type="button" data-option="b"><span class="quiz-option-key">b</span><span>Because Python's standard library cannot read environment variables.</span></button>
+              <button class="quiz-option" type="button" data-option="c"><span class="quiz-option-key">c</span><span>To automatically download LM Studio models from the internet.</span></button>
+            </div>
+            <div class="quiz-feedback"></div>
+          </div>
+        </section>
+
+        <div class="completion-bar">
+          <label class="completion-label">
+            <input type="checkbox" data-complete-chapter="01" />
+            <span>Mark Chapter 01 complete</span>
+          </label>
+          <span class="completion-hint">Saved automatically in your browser</span>
+        </div>
+
+        <nav class="chapter-nav" aria-label="Chapter pagination">
+          <a class="chapter-nav-card" href="../index.html">
+            <span class="chapter-nav-dir">← Previous</span>
+            <span class="chapter-nav-title">Overview &amp; Setup</span>
+          </a>
+          <a class="chapter-nav-card next" href="02-llm-provider.html">
+            <span class="chapter-nav-dir">Next →</span>
+            <span class="chapter-nav-title">Chapter 02: Multi-Model LLM &amp; Memory</span>
+          </a>
+        </nav>
+
+        <footer class="page-footer">
+          <span>AI Agent Builder · Chapter 01</span>
+          <a href="/">Open Chat UI →</a>
+        </footer>
+      </div>
+    </main>
+  </div>
+
+  <script src="../assets/app.js"></script>
+</body>
+</html>

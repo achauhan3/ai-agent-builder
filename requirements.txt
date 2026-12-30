@@ -1,0 +1,22 @@
+# Core config & typing
+pydantic>=2.7.0
+pydantic-settings>=2.3.0
+python-dotenv>=1.0.1
+
+# Multi-model OpenAI-compatible client (LM Studio, Ollama, OpenAI, Gemini, etc.)
+openai>=1.40.0
+
+# Free web search & clean page extraction (no API keys needed)
+ddgs>=6.0.0
+httpx>=0.27.0
+trafilatura>=1.12.0
+beautifulsoup4>=4.12.3
+
+# Web API & SSE streaming
+fastapi>=0.115.0
+uvicorn[standard]>=0.30.0
+
+# Testing & linting
+pytest>=8.2.0
+pytest-asyncio>=0.23.0
+ruff>=0.6.0

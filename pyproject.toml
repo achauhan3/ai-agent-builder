@@ -1,0 +1,19 @@
+[project]
+name = "ai-agent-builder"
+version = "0.1.0"
+description = "Local-first, multi-model AI Research Agent built from scratch with an interactive HTML capstone learning portal."
+requires-python = ">=3.11"
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+ignore = ["B008"]

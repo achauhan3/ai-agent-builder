@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Agent Builder — Interactive Capstone Learning Portal</title>
+  <link rel="stylesheet" href="assets/style.css" />
+</head>
+<body>
+  <header class="mobile-header">
+    <div class="mobile-header-left">
+      <button class="icon-btn" type="button" data-sidebar-toggle aria-label="Toggle navigation" aria-expanded="false">☰</button>
+      <a class="mobile-brand" href="index.html">AI Agent Builder</a>
+    </div>
+    <button class="theme-toggle" type="button" data-theme-toggle aria-label="Switch theme">
+      <span class="theme-icon">☾</span>
+      <span class="theme-label">Dark</span>
+    </button>
+  </header>
+
+  <div class="sidebar-backdrop"></div>
+
+  <div class="layout">
+    <aside class="sidebar" aria-label="Course navigation">
+      <div class="sidebar-header">
+        <a class="brand" href="index.html">
+          <span class="brand-icon">A</span>
+          <span>
+            AI Agent Builder
+            <span class="brand-sub">Capstone Learning Portal</span>
+          </span>
+        </a>
+      </div>
+
+      <div class="sidebar-progress">
+        <div class="progress-header">
+          <span>Course Progress</span>
+          <span class="progress-count" data-progress-count>0 / 6</span>
+        </div>
+        <div class="progress-track">
+          <div class="progress-fill" data-progress-fill></div>
+        </div>
+      </div>
+
+      <nav class="sidebar-nav">
+        <div class="nav-label">Start Here</div>
+        <a class="nav-link active" href="index.html">
+          <span class="nav-num">⌂</span>
+          <span class="nav-title">Overview &amp; Setup</span>
+        </a>
+
+        <div class="nav-label">Chapters</div>
+        <a class="nav-link" href="chapters/01-foundations.html" data-chapter="01">
+          <span class="nav-num">01</span>
+          <span class="nav-title">Agent Foundations &amp; Config</span>
+        </a>
+        <a class="nav-link" href="chapters/02-llm-provider.html" data-chapter="02">
+          <span class="nav-num">02</span>
+          <span class="nav-title">Multi-Model LLM &amp; Memory</span>
+        </a>
+        <a class="nav-link" href="chapters/03-tools-and-schemas.html" data-chapter="03">
+          <span class="nav-num">03</span>
+          <span class="nav-title">Tools &amp; JSON Schemas</span>
+        </a>
+        <a class="nav-link" href="chapters/04-agent-loop-and-guardrails.html" data-chapter="04">
+          <span class="nav-num">04</span>
+          <span class="nav-title">Agent Loop &amp; Guardrails</span>
+        </a>
+        <a class="nav-link" href="chapters/05-web-ui-and-streaming.html" data-chapter="05">
+          <span class="nav-num">05</span>
+          <span class="nav-title">Web UI &amp; SSE Streaming</span>
+        </a>
+        <a class="nav-link" href="chapters/06-testing-and-next-steps.html" data-chapter="06">
+          <span class="nav-num">06</span>
+          <span class="nav-title">Testing &amp; Next Steps</span>
+        </a>
+      </nav>
+
+      <div class="sidebar-footer">
+        <a class="sidebar-chat-link" href="/">← Chat UI</a>
+        <button class="theme-toggle" type="button" data-theme-toggle aria-label="Switch theme">
+          <span class="theme-icon">☾</span>
+          <span class="theme-label">Dark</span>
+        </button>
+      </div>
+    </aside>
+
+    <main class="main">
+      <div class="content">
+        <section class="hero">
+          <span class="chapter-badge">Hands-On Capstone Guide</span>
+          <h1>Local-First Multi-Model Research Agent with LM Studio</h1>
+          <p class="lead">
+            Build a real, streaming AI research agent from scratch in Python — no hidden frameworks, no mandatory cloud API keys. Understand every line of code from Pydantic configuration and OpenAI-compatible tool calling to Server-Sent Events and deterministic unit testing.
+          </p>
+          <div class="hero-actions">
+            <a class="btn btn-primary" href="chapters/01-foundations.html">Start Chapter 01 →</a>
+            <a class="btn btn-secondary" href="/">Open Chat UI</a>
+          </div>
+        </section>
+
+        <div class="stats-grid">
+          <div class="stat-card">
+            <div class="stat-label">Core Engine</div>
+            <div class="stat-value">From Scratch</div>
+            <div class="stat-desc">Pure Python async ReAct loop</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Default Model</div>
+            <div class="stat-value">LM Studio</div>
+            <div class="stat-desc">Local-first, zero vendor lock-in</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Research Tools</div>
+            <div class="stat-value">Free Web Search</div>
+            <div class="stat-desc">DuckDuckGo + clean extraction</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Curriculum</div>
+            <div class="stat-value">6 Chapters</div>
+            <div class="stat-desc">Diagrams, code &amp; 18 quiz checks</div>
+          </div>
+        </div>
+
+        <h2>Overall System Architecture</h2>
+        <p>
+          Before diving into individual modules, look at how the pieces fit together. Every user question enters the FastAPI backend, flows through the <code>ResearchAgent</code> loop in <code>src/agent/loop.py</code>, calls your configured LLM via <code>LLMProvider</code>, runs sandboxed Python research tools on demand, and streams live trace events back to the browser over SSE.
+        </p>
+
+        <div class="diagram-card">
+          <svg viewBox="0 0 780 280" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Overall architecture diagram of the Local-First Research Agent">
+            <defs>
+              <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#64748b"/>
+              </marker>
+              <marker id="arrow-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#4f46e5"/>
+              </marker>
+            </defs>
+
+            <!-- Browser UI -->
+            <rect x="20" y="90" width="145" height="100" rx="10" fill="var(--surface-elevated)" stroke="var(--accent)" stroke-width="2"/>
+            <text x="92" y="122" text-anchor="middle" font-size="13" font-weight="700" fill="var(--text)">Browser UI</text>
+            <text x="92" y="142" text-anchor="middle" font-size="11" fill="var(--text-muted)">web/ (Chat UI)</text>
+            <text x="92" y="160" text-anchor="middle" font-size="10" fill="var(--text-muted)">Live Trace + Markdown</text>
+            <text x="92" y="176" text-anchor="middle" font-size="10" fill="var(--accent)">/ &amp; /learn/</text>
+
+            <!-- FastAPI Server -->
+            <rect x="215" y="90" width="140" height="100" rx="10" fill="var(--surface-elevated)" stroke="var(--border-strong)" stroke-width="1.5"/>
+            <text x="285" y="122" text-anchor="middle" font-size="13" font-weight="700" fill="var(--text)">FastAPI Server</text>
+            <text x="285" y="142" text-anchor="middle" font-size="11" fill="var(--text-muted)">src/server.py</text>
+            <text x="285" y="160" text-anchor="middle" font-size="10" fill="var(--text-muted)">SSE Stream</text>
+            <text x="285" y="176" text-anchor="middle" font-size="10" fill="var(--text-muted)">Session Memory</text>
+
+            <!-- ResearchAgent Loop -->
+            <rect x="405" y="75" width="160" height="130" rx="10" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="2"/>
+            <text x="485" y="106" text-anchor="middle" font-size="13" font-weight="700" fill="var(--text)">ResearchAgent</text>
+            <text x="485" y="125" text-anchor="middle" font-size="11" fill="var(--text-muted)">src/agent/loop.py</text>
+            <text x="485" y="146" text-anchor="middle" font-size="10" fill="var(--text-secondary)">max_steps &amp; timeouts</text>
+            <text x="485" y="162" text-anchor="middle" font-size="10" fill="var(--text-secondary)">AgentEvent → to_sse()</text>
+            <text x="485" y="178" text-anchor="middle" font-size="10" fill="var(--text-secondary)">Graceful fallback</text>
+            <text x="485" y="194" text-anchor="middle" font-size="10" fill="var(--accent)">InMemoryConversation</text>
+
+            <!-- LLMProvider -->
+            <rect x="615" y="20" width="145" height="96" rx="10" fill="var(--surface-elevated)" stroke="#7c3aed" stroke-width="1.8"/>
+            <text x="687" y="48" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--text)">LLMProvider</text>
+            <text x="687" y="66" text-anchor="middle" font-size="10.5" fill="var(--text-muted)">src/llm/provider.py</text>
+            <text x="687" y="84" text-anchor="middle" font-size="10" fill="var(--text-secondary)">LM Studio (default)</text>
+            <text x="687" y="99" text-anchor="middle" font-size="9.5" fill="var(--text-muted)">Ollama · OpenAI · Gemini</text>
+
+            <!-- ToolRegistry -->
+            <rect x="615" y="164" width="145" height="96" rx="10" fill="var(--surface-elevated)" stroke="#059669" stroke-width="1.8"/>
+            <text x="687" y="192" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--text)">ToolRegistry</text>
+            <text x="687" y="210" text-anchor="middle" font-size="10.5" fill="var(--text-muted)">src/tools/registry.py</text>
+            <text x="687" y="228" text-anchor="middle" font-size="10" fill="var(--text-secondary)">search_web (ddgs)</text>
+            <text x="687" y="243" text-anchor="middle" font-size="10" fill="var(--text-secondary)">fetch_web_page (httpx)</text>
+
+            <!-- Arrows -->
+            <line x1="165" y1="125" x2="213" y2="125" stroke="#4f46e5" stroke-width="1.8" marker-end="url(#arrow-accent)"/>
+            <text x="189" y="118" text-anchor="middle" font-size="9.5" fill="var(--text-muted)">POST</text>
+            <line x1="215" y1="155" x2="167" y2="155" stroke="#64748b" stroke-width="1.6" stroke-dasharray="4 3" marker-end="url(#arrow)"/>
+            <text x="189" y="170" text-anchor="middle" font-size="9.5" fill="var(--text-muted)">SSE</text>
+
+            <line x1="355" y1="140" x2="403" y2="140" stroke="#4f46e5" stroke-width="1.8" marker-end="url(#arrow-accent)"/>
+            <line x1="405" y1="158" x2="357" y2="158" stroke="#64748b" stroke-width="1.6" stroke-dasharray="4 3" marker-end="url(#arrow)"/>
+
+            <line x1="565" y1="108" x2="613" y2="75" stroke="#7c3aed" stroke-width="1.8" marker-end="url(#arrow)"/>
+            <line x1="615" y1="90" x2="567" y2="123" stroke="#64748b" stroke-width="1.4" stroke-dasharray="4 3" marker-end="url(#arrow)"/>
+
+            <line x1="565" y1="172" x2="613" y2="205" stroke="#059669" stroke-width="1.8" marker-end="url(#arrow)"/>
+            <line x1="615" y1="220" x2="567" y2="187" stroke="#64748b" stroke-width="1.4" stroke-dasharray="4 3" marker-end="url(#arrow)"/>
+          </svg>
+          <div class="diagram-caption">Figure 1 — End-to-end data flow from the browser chat UI through the FastAPI SSE endpoint to the ResearchAgent loop, multi-model LLM adapter, and free web research tools.</div>
+        </div>
+
+        <div class="callout mental-model">
+          <div class="callout-title">Mental Model: Thin Orchestrator, Swappable Parts</div>
+          <p>
+            Notice how cleanly responsibilities are separated. <code>ResearchAgent</code> doesn't know whether you're running a local Qwen model in LM Studio or Gemini in the cloud. It doesn't know how DuckDuckGo parses HTML. It only talks to two small contracts: <code>LLMProvider</code> and <code>ToolRegistry</code>. That makes the agent easy to understand, debug, extend, and test offline.
+          </p>
+        </div>
+
+        <h2>Quick Start &amp; Local Setup</h2>
+        <p>Follow these five steps to get the research agent running locally on your machine with LM Studio.</p>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span class="code-filename">Terminal <span class="code-lang">bash</span></span>
+          </div>
+          <pre><code><span class="cmt"># 1. Create and activate a virtual environment</span>
+python3 -m venv .venv
+source .venv/bin/activate   <span class="cmt"># On Windows: .venv\Scripts\activate</span>
+
+<span class="cmt"># 2. Install Python dependencies</span>
+pip install -r requirements.txt
+
+<span class="cmt"># 3. Copy the environment template</span>
+cp .env.example .env
+
+<span class="cmt"># 4. Run the FastAPI server (after starting LM Studio below)</span>
+uvicorn src.server:app --reload --host 127.0.0.1 --port 8000</code></pre>
+        </div>
+
+        <h3>Setting Up LM Studio (Local Server)</h3>
+        <ol>
+          <li>Open <strong>LM Studio</strong> and download a tool-calling capable instruct model such as <code>qwen2.5-7b-instruct</code> or <code>llama-3.1-8b-instruct</code> (4-bit quantized fits comfortably in 8–16 GB RAM).</li>
+          <li>Go to the <strong>Developer / Local Server</strong> tab, load your model, and click <strong>Start Server</strong> on port <code>1234</code>.</li>
+          <li>Verify the OpenAI-compatible endpoint is active at <code>http://localhost:1234/v1/models</code>.</li>
+          <li>Keep <code>LLM_BASE_URL=http://localhost:1234/v1</code> and <code>LLM_API_KEY=lm-studio</code> in your <code>.env</code> file (or update <code>LLM_MODEL</code> to match the exact model identifier shown by LM Studio).</li>
+        </ol>
+
+        <div class="callout try-it">
+          <div class="callout-title">Try It Yourself: Three URLs, One Server</div>
+          <p>Once <code>uvicorn</code> is running, open <code>http://127.0.0.1:8000/</code> for the live Chat UI, <code>http://127.0.0.1:8000/learn/</code> for this interactive portal (with progress synced across pages), and <code>http://127.0.0.1:8000/api/docs</code> for FastAPI's auto-generated Swagger docs.</p>
+        </div>
+
+        <h2>Course Roadmap</h2>
+        <p>Work through the 6 chapters in order. Check off each chapter as you finish it — your progress is saved locally in your browser via <code>localStorage</code>.</p>
+
+        <div class="roadmap-grid">
+          <a class="roadmap-card" href="chapters/01-foundations.html" data-chapter="01">
+            <div class="roadmap-card-top">
+              <span class="roadmap-num">Chapter 01</span>
+              <span class="roadmap-status">Not started</span>
+            </div>
+            <h3>Agent Foundations &amp; Config</h3>
+            <p>Chatbot vs. agent, the Perception → Reasoning → Action → Observation loop, project layout, and Pydantic <code>Settings</code>.</p>
+            <span class="roadmap-cta">Start chapter →</span>
+          </a>
+
+          <a class="roadmap-card" href="chapters/02-llm-provider.html" data-chapter="02">
+            <div class="roadmap-card-top">
+              <span class="roadmap-num">Chapter 02</span>
+              <span class="roadmap-status">Not started</span>
+            </div>
+            <h3>Multi-Model LLM &amp; Memory</h3>
+            <p>OpenAI-compatible endpoints, LM Studio / Ollama / OpenAI / Gemini switching, <code>LLMProvider</code>, and <code>InMemoryConversation</code>.</p>
+            <span class="roadmap-cta">Start chapter →</span>
+          </a>
+
+          <a class="roadmap-card" href="chapters/03-tools-and-schemas.html" data-chapter="03">
+            <div class="roadmap-card-top">
+              <span class="roadmap-num">Chapter 03</span>
+              <span class="roadmap-status">Not started</span>
+            </div>
+            <h3>Tools &amp; JSON Schemas</h3>
+            <p>How tool calling works under the hood, <code>ToolRegistry</code>, DuckDuckGo search, and safe page extraction with <code>trafilatura</code>.</p>
+            <span class="roadmap-cta">Start chapter →</span>
+          </a>
+
+          <a class="roadmap-card" href="chapters/04-agent-loop-and-guardrails.html" data-chapter="04">
+            <div class="roadmap-card-top">
+              <span class="roadmap-num">Chapter 04</span>
+              <span class="roadmap-status">Not started</span>
+            </div>
+            <h3>Agent Loop &amp; Guardrails</h3>
+            <p>Structured <code>AgentEvent</code> streaming, <code>ResearchAgent</code> loop mechanics, step caps, timeouts, error recovery, and citations.</p>
+            <span class="roadmap-cta">Start chapter →</span>
+          </a>
+
+          <a class="roadmap-card" href="chapters/05-web-ui-and-streaming.html" data-chapter="05">
+            <div class="roadmap-card-top">
+              <span class="roadmap-num">Chapter 05</span>
+              <span class="roadmap-status">Not started</span>
+            </div>
+            <h3>Web UI &amp; SSE Streaming</h3>
+            <p>Why SSE beats polling &amp; WebSockets here, FastAPI streaming routes, live collapsible trace panels, and <code>AbortController</code>.</p>
+            <span class="roadmap-cta">Start chapter →</span>
+          </a>
+
+          <a class="roadmap-card" href="chapters/06-testing-and-next-steps.html" data-chapter="06">
+            <div class="roadmap-card-top">
+              <span class="roadmap-num">Chapter 06</span>
+              <span class="roadmap-status">Not started</span>
+            </div>
+            <h3>Testing &amp; Next Steps</h3>
+            <p>Testing non-deterministic agents with mocked LLMs, LM Studio troubleshooting, and a roadmap to SQLite memory, RAG, and multi-agent workflows.</p>
+            <span class="roadmap-cta">Start chapter →</span>
+          </a>
+        </div>
+
+        <footer class="page-footer">
+          <span>AI Agent Builder · Local-First Research Agent Capstone</span>
+          <span>Served statically from <code>docs/</code> or via FastAPI at <code>/learn/</code></span>
+        </footer>
+      </div>
+    </main>
+  </div>
+
+  <script src="assets/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chapter 06: Testing &amp; Next Steps — AI Agent Builder</title>
+  <link rel="stylesheet" href="../assets/style.css" />
+</head>
+<body>
+  <header class="mobile-header">
+    <div class="mobile-header-left">
+      <button class="icon-btn" type="button" data-sidebar-toggle aria-label="Toggle navigation" aria-expanded="false">☰</button>
+      <a class="mobile-brand" href="../index.html">AI Agent Builder</a>
+    </div>
+    <button class="theme-toggle" type="button" data-theme-toggle aria-label="Switch theme">
+      <span class="theme-icon">☾</span>
+      <span class="theme-label">Dark</span>
+    </button>
+  </header>
+
+  <div class="sidebar-backdrop"></div>
+
+  <div class="layout">
+    <aside class="sidebar" aria-label="Course navigation">
+      <div class="sidebar-header">
+        <a class="brand" href="../index.html">
+          <span class="brand-icon">A</span>
+          <span>
+            AI Agent Builder
+            <span class="brand-sub">Capstone Learning Portal</span>
+          </span>
+        </a>
+      </div>
+
+      <div class="sidebar-progress">
+        <div class="progress-header">
+          <span>Course Progress</span>
+          <span class="progress-count" data-progress-count>0 / 6</span>
+        </div>
+        <div class="progress-track">
+          <div class="progress-fill" data-progress-fill></div>
+        </div>
+      </div>
+
+      <nav class="sidebar-nav">
+        <div class="nav-label">Start Here</div>
+        <a class="nav-link" href="../index.html">
+          <span class="nav-num">⌂</span>
+          <span class="nav-title">Overview &amp; Setup</span>
+        </a>
+
+        <div class="nav-label">Chapters</div>
+        <a class="nav-link" href="01-foundations.html" data-chapter="01">
+          <span class="nav-num">01</span>
+          <span class="nav-title">Agent Foundations &amp; Config</span>
+        </a>
+        <a class="nav-link" href="02-llm-provider.html" data-chapter="02">
+          <span class="nav-num">02</span>
+          <span class="nav-title">Multi-Model LLM &amp; Memory</span>
+        </a>
+        <a class="nav-link" href="03-tools-and-schemas.html" data-chapter="03">
+          <span class="nav-num">03</span>
+          <span class="nav-title">Tools &amp; JSON Schemas</span>
+        </a>
+        <a class="nav-link" href="04-agent-loop-and-guardrails.html" data-chapter="04">
+          <span class="nav-num">04</span>
+          <span class="nav-title">Agent Loop &amp; Guardrails</span>
+        </a>
+        <a class="nav-link" href="05-web-ui-and-streaming.html" data-chapter="05">
+          <span class="nav-num">05</span>
+          <span class="nav-title">Web UI &amp; SSE Streaming</span>
+        </a>
+        <a class="nav-link active" href="06-testing-and-next-steps.html" data-chapter="06">
+          <span class="nav-num">06</span>
+          <span class="nav-title">Testing &amp; Next Steps</span>
+        </a>
+      </nav>
+
+      <div class="sidebar-footer">
+        <a class="sidebar-chat-link" href="/">← Chat UI</a>
+        <button class="theme-toggle" type="button" data-theme-toggle aria-label="Switch theme">
+          <span class="theme-icon">☾</span>
+          <span class="theme-label">Dark</span>
+        </button>
+      </div>
+    </aside>
+
+    <main class="main">
+      <div class="content">
+        <div class="breadcrumb">
+          <a href="../index.html">Portal</a>
+          <span>/</span>
+          <span>Chapter 06</span>
+        </div>
+
+        <span class="chapter-badge">Chapter 06 · Testing &amp; Roadmap</span>
+        <h1>Testing Non-Deterministic Agents &amp; Next Steps</h1>
+        <p class="lead">
+          You don't need a live LLM or internet access to test your agent's core logic. Learn how to verify tool schemas, timeouts, step caps, and SSE events deterministically with <code>pytest</code> — then explore the concrete roadmap to take this capstone even further.
+        </p>
+
+        <div class="meta-pills">
+          <span class="meta-pill">⏱ ~12 min read</span>
+          <span class="meta-pill">📁 <code>tests/</code></span>
+          <span class="meta-pill">🛠 <code>pytest -v</code></span>
+        </div>
+
+        <h2>Testing Agents Reliably with Mocked LLMs</h2>
+        <p>
+          Real LLMs are slow, occasionally flaky, and non-deterministic — which makes them terrible for unit tests. Instead, separate your testing into two layers:
+        </p>
+        <ul>
+          <li><strong>Deterministic Unit Tests (<code>pytest</code>):</strong> Replace <code>LLMProvider</code> with a tiny fake class that returns scripted <code>LLMResponse</code> objects in order. Run hundreds of assertions in milliseconds with zero network calls.</li>
+          <li><strong>Evals (Next Step):</strong> Test prompt quality and answer accuracy separately against a small benchmark of real questions using a live model or LLM-as-a-judge.</li>
+        </ul>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span class="code-filename">tests/test_agent_loop.py (sample pattern) <span class="code-lang">python</span></span>
+          </div>
+          <pre><code><span class="kw">from</span> src.agent.loop <span class="kw">import</span> <span class="type">ResearchAgent</span>
+<span class="kw">from</span> src.llm.provider <span class="kw">import</span> <span class="type">LLMResponse</span>, <span class="type">ToolCall</span>
+<span class="kw">from</span> src.memory.conversation <span class="kw">import</span> <span class="type">InMemoryConversation</span>
+<span class="kw">from</span> src.tools.registry <span class="kw">import</span> <span class="type">ToolRegistry</span>
+
+
+<span class="kw">class</span> <span class="type">FakeLLM</span>:
+    <span class="str">"""Returns scripted LLMResponse objects without hitting LM Studio."""</span>
+
+    <span class="kw">def</span> <span class="fn">__init__</span>(<span class="kw">self</span>, responses: <span class="type">list</span>[<span class="type">LLMResponse</span>]) -> <span class="kw">None</span>:
+        <span class="kw">self</span>._responses = <span class="type">iter</span>(responses)
+
+    <span class="kw">async def</span> <span class="fn">chat</span>(<span class="kw">self</span>, messages, tools=<span class="kw">None</span>) -> <span class="type">LLMResponse</span>:
+        <span class="kw">return</span> next(<span class="kw">self</span>._responses)
+
+
+<span class="kw">async def</span> <span class="fn">test_agent_calls_tool_then_answers</span>():
+    registry = <span class="type">ToolRegistry</span>()
+
+    <span class="dec">@registry.register()</span>
+    <span class="kw">def</span> <span class="fn">echo</span>(text: <span class="type">str</span>) -> <span class="type">str</span>:
+        <span class="str">"""Echo the input text."""</span>
+        <span class="kw">return</span> f<span class="str">"ECHO:{text}"</span>
+
+    fake_llm = <span class="type">FakeLLM</span>([
+        <span class="type">LLMResponse</span>(
+            tool_calls=[<span class="type">ToolCall</span>(id=<span class="str">"1"</span>, name=<span class="str">"echo"</span>, arguments={<span class="str">"text"</span>: <span class="str">"hi"</span>})]
+        ),
+        <span class="type">LLMResponse</span>(content=<span class="str">"Done: ECHO:hi"</span>),
+    ])
+
+    agent = <span class="type">ResearchAgent</span>(llm=fake_llm, registry=registry, memory=<span class="type">InMemoryConversation</span>())
+    events = [ev <span class="kw">async for</span> ev <span class="kw">in</span> agent.run_stream(<span class="str">"s1"</span>, <span class="str">"Say hi"</span>)]
+
+    <span class="kw">assert</span> any(e.type == <span class="str">"tool_result"</span> <span class="kw">for</span> e <span class="kw">in</span> events)
+    <span class="kw">assert</span> events[-<span class="num">1</span>].type == <span class="str">"final"</span>
+    <span class="kw">assert</span> <span class="str">"ECHO:hi"</span> <span class="kw">in</span> events[-<span class="num">1</span>].message</code></pre>
+        </div>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span class="code-filename">Run the test suite <span class="code-lang">bash</span></span>
+          </div>
+          <pre><code>pytest -v
+ruff check src tests</code></pre>
+        </div>
+
+        <h2>LM Studio Troubleshooting Checklist</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Symptom</th>
+                <th>Likely Cause</th>
+                <th>Fix</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Connection refused on port 1234</strong></td>
+                <td>LM Studio Local Server is not started yet.</td>
+                <td>Open LM Studio → Developer / Local Server → click <strong>Start Server</strong>. Confirm <code>http://localhost:1234/v1/models</code> responds.</td>
+              </tr>
+              <tr>
+                <td><strong>Model not found / 404</strong></td>
+                <td><code>LLM_MODEL</code> in <code>.env</code> doesn't match the loaded model ID.</td>
+                <td>Copy the exact model identifier from LM Studio's server panel (or leave <code>local-model</code> when only one model is loaded).</td>
+              </tr>
+              <tr>
+                <td><strong>Model ignores tools or outputs raw JSON text</strong></td>
+                <td>Small or non-instruct model lacks reliable tool-calling fine-tuning.</td>
+                <td>Switch to a tool-capable instruct model like <code>qwen2.5-7b-instruct</code> or <code>llama-3.1-8b-instruct</code>, or test with Gemini/OpenAI in <code>.env</code> to compare.</td>
+              </tr>
+              <tr>
+                <td><strong>Slow responses or truncated context</strong></td>
+                <td>Context window too small or too many chars fetched.</td>
+                <td>Lower <code>MAX_FETCH_CHARS</code> (e.g., <code>4000</code>) and <code>MAX_SEARCH_RESULTS</code> (e.g., <code>3</code>) in <code>.env</code>.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h2>Future Roadmap: Level Up Your Agent</h2>
+        <p>
+          Because we built clean abstractions (<code>BaseMemory</code>, <code>ToolRegistry</code>, <code>AgentEvent</code>, <code>LLMProvider</code>), each of these extensions plugs right into the existing codebase:
+        </p>
+
+        <div class="extension-grid">
+          <div class="extension-card">
+            <span class="extension-tag">Extension 01</span>
+            <h4>Persistent SQLite Memory</h4>
+            <p>Implement <code>SQLiteMemory(BaseMemory)</code> using Python's built-in <code>sqlite3</code> so conversations survive server restarts with zero changes to <code>ResearchAgent</code>.</p>
+          </div>
+
+          <div class="extension-card">
+            <span class="extension-tag">Extension 02</span>
+            <h4>Local File RAG (<code>@tool</code>)</h4>
+            <p>Add a <code>search_local_docs</code> tool registered via <code>@registry.register()</code> that indexes your PDFs/Markdown notes with chunking + embeddings for private research.</p>
+          </div>
+
+          <div class="extension-card">
+            <span class="extension-tag">Extension 03</span>
+            <h4>Multi-Agent Workflow</h4>
+            <p>Split the single loop into three specialized roles — <strong>Planner → Researcher → Writer</strong> — each with its own focused system prompt and tool permissions.</p>
+          </div>
+
+          <div class="extension-card">
+            <span class="extension-tag">Extension 04</span>
+            <h4>Tracing &amp; Evals</h4>
+            <p>Log every <code>AgentEvent</code> to JSONL or SQLite, track latency/step counts, and build a 10-prompt eval harness comparing LM Studio vs. Ollama vs. cloud models.</p>
+          </div>
+
+          <div class="extension-card">
+            <span class="extension-tag">Extension 05</span>
+            <h4>Compare with Frameworks</h4>
+            <p>Port this exact same research agent to <strong>LangGraph</strong> (explicit state graphs), <strong>PydanticAI</strong> (typed dependencies &amp; structured outputs), and <strong>CrewAI</strong> (role-based teams) to see what each abstracts away.</p>
+          </div>
+        </div>
+
+        <div class="callout mental-model">
+          <div class="callout-title">Mental Model: Frameworks vs. From-Scratch</div>
+          <p>
+            Now that you've built <code>ResearchAgent</code> by hand, frameworks lose their mystery. <strong>LangGraph</strong> formalizes your <code>for</code> loop and fallback edges as a graph. <strong>PydanticAI</strong> formalizes your <code>ToolRegistry</code> and <code>LLMResponse</code> with strict Pydantic typing. <strong>CrewAI</strong> coordinates multiple loops like ours into role-based teams.
+          </p>
+        </div>
+
+        <h2>Capstone Completion Checklist</h2>
+        <p>Check off each milestone as you verify it on your machine (saved automatically in your browser):</p>
+        <ul class="checklist">
+          <li>
+            <input type="checkbox" id="chk-1" data-checklist-id="venv" />
+            <label for="chk-1">Created <code>.venv</code>, installed <code>requirements.txt</code>, and copied <code>.env.example</code> to <code>.env</code>.</label>
+          </li>
+          <li>
+            <input type="checkbox" id="chk-2" data-checklist-id="lmstudio" />
+            <label for="chk-2">Started LM Studio's local server on port <code>1234</code> with a tool-calling capable model.</label>
+          </li>
+          <li>
+            <input type="checkbox" id="chk-3" data-checklist-id="chat" />
+            <label for="chk-3">Asked a live research question in the Chat UI (<code>/</code>) and inspected tool calls in the collapsible trace panel.</label>
+          </li>
+          <li>
+            <input type="checkbox" id="chk-4" data-checklist-id="tests" />
+            <label for="chk-4">Ran <code>pytest -v</code> and verified all mocked unit tests pass offline.</label>
+          </li>
+          <li>
+            <input type="checkbox" id="chk-5" data-checklist-id="custom-tool" />
+            <label for="chk-5">Designed or added one custom tool (e.g., <code>get_current_date</code> or <code>search_local_docs</code>) in <code>ToolRegistry</code>.</label>
+          </li>
+        </ul>
+
+        <section class="quiz-section" aria-label="Chapter 06 Quiz">
+          <div class="quiz-header">
+            <h2>Final Check Your Understanding</h2>
+            <span class="quiz-score">Score: 0 / 3</span>
+          </div>
+
+          <div class="quiz-card" data-quiz="ch06-q1" data-answer="b" data-explanation="Mocking LLMProvider with scripted LLMResponse objects makes tests fast, deterministic, free, and runnable completely offline in CI.">
+            <p class="quiz-question">1. Why should unit tests for <code>ResearchAgent</code> use a mocked <code>FakeLLM</code> instead of calling a live model?</p>
+            <div class="quiz-options">
+              <button class="quiz-option" type="button" data-option="a"><span class="quiz-option-key">a</span><span>Because <code>pytest</code> cannot run async Python functions.</span></button>
+              <button class="quiz-option" type="button" data-option="b"><span class="quiz-option-key">b</span><span>To make loop, guardrail, and event-stream tests fast, deterministic, and runnable offline.</span></button>
+              <button class="quiz-option" type="button" data-option="c"><span class="quiz-option-key">c</span><span>Because LM Studio blocks connections from test scripts.</span></button>
+            </div>
+            <div class="quiz-feedback"></div>
+          </div>
+
+          <div class="quiz-card" data-quiz="ch06-q2" data-answer="a" data-explanation="Because ResearchAgent depends on the BaseMemory interface, implementing SQLiteMemory(BaseMemory) drops right in without changing the agent loop.">
+            <p class="quiz-question">2. Which abstraction makes upgrading to persistent SQLite memory a drop-in change?</p>
+            <div class="quiz-options">
+              <button class="quiz-option" type="button" data-option="a"><span class="quiz-option-key">a</span><span><code>BaseMemory</code> in <code>src/memory/conversation.py</code>.</span></button>
+              <button class="quiz-option" type="button" data-option="b"><span class="quiz-option-key">b</span><span><code>validate_url</code> in <code>src/tools/web_fetch.py</code>.</span></button>
+              <button class="quiz-option" type="button" data-option="c"><span class="quiz-option-key">c</span><span><code>AbortController</code> in <code>web/</code>.</span></button>
+            </div>
+            <div class="quiz-feedback"></div>
+          </div>
+
+          <div class="quiz-card" data-quiz="ch06-q3" data-answer="c" data-explanation="Switching to a tool-capable instruct model (such as qwen2.5-7b-instruct or llama-3.1-8b-instruct) fixes most tool-calling failures on small local models.">
+            <p class="quiz-question">3. If a small local model in LM Studio ignores tools or prints raw JSON text as its reply, what is the best first fix?</p>
+            <div class="quiz-options">
+              <button class="quiz-option" type="button" data-option="a"><span class="quiz-option-key">a</span><span>Delete <code>requirements.txt</code> and reinstall Python.</span></button>
+              <button class="quiz-option" type="button" data-option="b"><span class="quiz-option-key">b</span><span>Increase <code>MAX_STEPS</code> to 100.</span></button>
+              <button class="quiz-option" type="button" data-option="c"><span class="quiz-option-key">c</span><span>Switch to a tool-calling capable instruct model (e.g., <code>qwen2.5-7b-instruct</code>) or compare with a cloud model via <code>.env</code>.</span></button>
+            </div>
+            <div class="quiz-feedback"></div>
+          </div>
+        </section>
+
+        <div class="completion-bar">
+          <label class="completion-label">
+            <input type="checkbox" data-complete-chapter="06" />
+            <span>Mark Chapter 06 complete</span>
+          </label>
+          <span class="completion-hint">Congratulations on finishing the capstone!</span>
+        </div>
+
+        <nav class="chapter-nav" aria-label="Chapter pagination">
+          <a class="chapter-nav-card" href="05-web-ui-and-streaming.html">
+            <span class="chapter-nav-dir">← Previous</span>
+            <span class="chapter-nav-title">Chapter 05: Web UI &amp; SSE Streaming</span>
+          </a>
+          <a class="chapter-nav-card next" href="../index.html">
+            <span class="chapter-nav-dir">Back to Start ⌂</span>
+            <span class="chapter-nav-title">Overview &amp; Progress Summary</span>
+          </a>
+        </nav>
+
+        <footer class="page-footer">
+          <span>AI Agent Builder · Chapter 06</span>
+          <a href="/">Open Chat UI →</a>
+        </footer>
+      </div>
+    </main>
+  </div>
+
+  <script src="../assets/app.js"></script>
+</body>
+</html>

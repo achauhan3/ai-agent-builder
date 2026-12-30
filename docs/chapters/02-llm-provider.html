@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chapter 02: Multi-Model LLM &amp; Memory — AI Agent Builder</title>
+  <link rel="stylesheet" href="../assets/style.css" />
+</head>
+<body>
+  <header class="mobile-header">
+    <div class="mobile-header-left">
+      <button class="icon-btn" type="button" data-sidebar-toggle aria-label="Toggle navigation" aria-expanded="false">☰</button>
+      <a class="mobile-brand" href="../index.html">AI Agent Builder</a>
+    </div>
+    <button class="theme-toggle" type="button" data-theme-toggle aria-label="Switch theme">
+      <span class="theme-icon">☾</span>
+      <span class="theme-label">Dark</span>
+    </button>
+  </header>
+
+  <div class="sidebar-backdrop"></div>
+
+  <div class="layout">
+    <aside class="sidebar" aria-label="Course navigation">
+      <div class="sidebar-header">
+        <a class="brand" href="../index.html">
+          <span class="brand-icon">A</span>
+          <span>
+            AI Agent Builder
+            <span class="brand-sub">Capstone Learning Portal</span>
+          </span>
+        </a>
+      </div>
+
+      <div class="sidebar-progress">
+        <div class="progress-header">
+          <span>Course Progress</span>
+          <span class="progress-count" data-progress-count>0 / 6</span>
+        </div>
+        <div class="progress-track">
+          <div class="progress-fill" data-progress-fill></div>
+        </div>
+      </div>
+
+      <nav class="sidebar-nav">
+        <div class="nav-label">Start Here</div>
+        <a class="nav-link" href="../index.html">
+          <span class="nav-num">⌂</span>
+          <span class="nav-title">Overview &amp; Setup</span>
+        </a>
+
+        <div class="nav-label">Chapters</div>
+        <a class="nav-link" href="01-foundations.html" data-chapter="01">
+          <span class="nav-num">01</span>
+          <span class="nav-title">Agent Foundations &amp; Config</span>
+        </a>
+        <a class="nav-link active" href="02-llm-provider.html" data-chapter="02">
+          <span class="nav-num">02</span>
+          <span class="nav-title">Multi-Model LLM &amp; Memory</span>
+        </a>
+        <a class="nav-link" href="03-tools-and-schemas.html" data-chapter="03">
+          <span class="nav-num">03</span>
+          <span class="nav-title">Tools &amp; JSON Schemas</span>
+        </a>
+        <a class="nav-link" href="04-agent-loop-and-guardrails.html" data-chapter="04">
+          <span class="nav-num">04</span>
+          <span class="nav-title">Agent Loop &amp; Guardrails</span>
+        </a>
+        <a class="nav-link" href="05-web-ui-and-streaming.html" data-chapter="05">
+          <span class="nav-num">05</span>
+          <span class="nav-title">Web UI &amp; SSE Streaming</span>
+        </a>
+        <a class="nav-link" href="06-testing-and-next-steps.html" data-chapter="06">
+          <span class="nav-num">06</span>
+          <span class="nav-title">Testing &amp; Next Steps</span>
+        </a>
+      </nav>
+
+      <div class="sidebar-footer">
+        <a class="sidebar-chat-link" href="/">← Chat UI</a>
+        <button class="theme-toggle" type="button" data-theme-toggle aria-label="Switch theme">
+          <span class="theme-icon">☾</span>
+          <span class="theme-label">Dark</span>
+        </button>
+      </div>
+    </aside>
+
+    <main class="main">
+      <div class="content">
+        <div class="breadcrumb">
+          <a href="../index.html">Portal</a>
+          <span>/</span>
+          <span>Chapter 02</span>
+        </div>
+
+        <span class="chapter-badge">Chapter 02 · Providers &amp; Memory</span>
+        <h1>Multi-Model LLM Provider &amp; Conversation Memory</h1>
+        <p class="lead">
+          Avoid vendor lock-in with a clean local-first adapter built on the OpenAI-compatible protocol. Switch seamlessly between LM Studio, Ollama, OpenAI, and Gemini using only environment variables — and store chat history behind a swappable memory interface.
+        </p>
+
+        <div class="meta-pills">
+          <span class="meta-pill">⏱ ~12 min read</span>
+          <span class="meta-pill">📁 <code>src/llm/provider.py</code></span>
+          <span class="meta-pill">📁 <code>src/memory/conversation.py</code></span>
+        </div>
+
+        <h2>Why Local-First &amp; OpenAI-Compatible?</h2>
+        <p>
+          Over the last few years, the <strong>OpenAI Chat Completions API</strong> (<code>/v1/chat/completions</code>) became the de facto universal standard for LLM servers. <strong>LM Studio</strong> serves it locally on <code>http://localhost:1234/v1</code>, <strong>Ollama</strong> serves it on <code>http://localhost:11434/v1</code>, and cloud providers like <strong>OpenAI</strong> and <strong>Google Gemini</strong> expose compatible endpoints too.
+        </p>
+        <p>
+          By targeting that single protocol inside <code>LLMProvider</code>, our agent gains two superpowers: <strong>zero cost / full privacy</strong> while developing locally on LM Studio, and a <strong>one-line config swap</strong> whenever you want to compare against a larger cloud model.
+        </p>
+
+        <div class="diagram-card">
+          <svg viewBox="0 0 740 250" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="LLMProvider adapter switching between LM Studio, Ollama, OpenAI, and Gemini">
+            <defs>
+              <marker id="prov-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#7c3aed"/>
+              </marker>
+            </defs>
+
+            <!-- Agent -->
+            <rect x="20" y="85" width="150" height="80" rx="10" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="2"/>
+            <text x="95" y="118" text-anchor="middle" font-size="13" font-weight="700" fill="var(--text)">ResearchAgent</text>
+            <text x="95" y="138" text-anchor="middle" font-size="10.5" fill="var(--text-secondary)">calls provider.chat()</text>
+            <text x="95" y="153" text-anchor="middle" font-size="10" fill="var(--accent)">returns LLMResponse</text>
+
+            <!-- LLMProvider -->
+            <rect x="230" y="72" width="195" height="106" rx="10" fill="var(--surface-elevated)" stroke="#7c3aed" stroke-width="2"/>
+            <text x="327" y="102" text-anchor="middle" font-size="13.5" font-weight="700" fill="#7c3aed">LLMProvider</text>
+            <text x="327" y="122" text-anchor="middle" font-size="10.5" fill="var(--text-muted)">AsyncOpenAI(base_url, api_key)</text>
+            <text x="327" y="142" text-anchor="middle" font-size="10" fill="var(--text-secondary)">Normalizes content + ToolCall</text>
+            <text x="327" y="158" text-anchor="middle" font-size="10" fill="var(--text-secondary)">Safe JSON argument parsing</text>
+
+            <!-- Backends -->
+            <rect x="495" y="14" width="225" height="46" rx="8" fill="var(--success-soft)" stroke="var(--success)" stroke-width="1.8"/>
+            <text x="607" y="34" text-anchor="middle" font-size="12" font-weight="700" fill="var(--text)">LM Studio (Default)</text>
+            <text x="607" y="50" text-anchor="middle" font-size="10" fill="var(--text-muted)">http://localhost:1234/v1</text>
+
+            <rect x="495" y="72" width="225" height="46" rx="8" fill="var(--surface-elevated)" stroke="var(--border-strong)" stroke-width="1.4"/>
+            <text x="607" y="92" text-anchor="middle" font-size="12" font-weight="700" fill="var(--text)">Ollama (Local)</text>
+            <text x="607" y="108" text-anchor="middle" font-size="10" fill="var(--text-muted)">http://localhost:11434/v1</text>
+
+            <rect x="495" y="130" width="225" height="46" rx="8" fill="var(--surface-elevated)" stroke="var(--border-strong)" stroke-width="1.4"/>
+            <text x="607" y="150" text-anchor="middle" font-size="12" font-weight="700" fill="var(--text)">OpenAI (Cloud)</text>
+            <text x="607" y="166" text-anchor="middle" font-size="10" fill="var(--text-muted)">https://api.openai.com/v1</text>
+
+            <rect x="495" y="188" width="225" height="46" rx="8" fill="var(--surface-elevated)" stroke="var(--border-strong)" stroke-width="1.4"/>
+            <text x="607" y="208" text-anchor="middle" font-size="12" font-weight="700" fill="var(--text)">Google Gemini (Cloud)</text>
+            <text x="607" y="224" text-anchor="middle" font-size="10" fill="var(--text-muted)">.../v1beta/openai/</text>
+
+            <!-- Connectors -->
+            <line x1="170" y1="125" x2="228" y2="125" stroke="#7c3aed" stroke-width="2" marker-end="url(#prov-arrow)"/>
+            <path d="M 425 100 L 493 37" fill="none" stroke="#059669" stroke-width="2" marker-end="url(#prov-arrow)"/>
+            <path d="M 425 115 L 493 95" fill="none" stroke="#64748b" stroke-width="1.4" stroke-dasharray="4 3" marker-end="url(#prov-arrow)"/>
+            <path d="M 425 135 L 493 153" fill="none" stroke="#64748b" stroke-width="1.4" stroke-dasharray="4 3" marker-end="url(#prov-arrow)"/>
+            <path d="M 425 150 L 493 211" fill="none" stroke="#64748b" stroke-width="1.4" stroke-dasharray="4 3" marker-end="url(#prov-arrow)"/>
+          </svg>
+          <div class="diagram-caption">Figure 2.1 — One adapter, four interchangeable backends. Changing <code>LLM_BASE_URL</code>, <code>LLM_API_KEY</code>, and <code>LLM_MODEL</code> in <code>.env</code> switches providers with zero code changes.</div>
+        </div>
+
+        <h2>Walkthrough: <code>src/llm/provider.py</code></h2>
+        <p>
+          Instead of leaking the raw OpenAI SDK response object throughout our codebase, we define two tiny dataclasses: <code>ToolCall</code> and <code>LLMResponse</code>. That way, our agent loop only depends on our own clean types.
+        </p>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span class="code-filename">src/llm/provider.py <span class="code-lang">python</span></span>
+          </div>
+          <pre><code><span class="kw">import</span> json
+<span class="kw">from</span> dataclasses <span class="kw">import</span> dataclass, field
+<span class="kw">from</span> typing <span class="kw">import</span> Any
+
+<span class="kw">from</span> openai <span class="kw">import</span> <span class="type">AsyncOpenAI</span>
+
+
+<span class="dec">@dataclass</span>
+<span class="kw">class</span> <span class="type">ToolCall</span>:
+    id: <span class="type">str</span>
+    name: <span class="type">str</span>
+    arguments: <span class="type">dict</span>[<span class="type">str</span>, Any] = field(default_factory=<span class="type">dict</span>)
+    raw_arguments: <span class="type">str</span> = <span class="str">""</span>
+
+
+<span class="dec">@dataclass</span>
+<span class="kw">class</span> <span class="type">LLMResponse</span>:
+    content: <span class="type">str</span> = <span class="str">""</span>
+    tool_calls: <span class="type">list</span>[<span class="type">ToolCall</span>] = field(default_factory=<span class="type">list</span>)
+    finish_reason: <span class="type">str</span> | <span class="kw">None</span> = <span class="kw">None</span>
+    model: <span class="type">str</span> = <span class="str">""</span>
+
+
+<span class="kw">def</span> <span class="fn">_safe_parse_json</span>(raw: <span class="type">str</span> | <span class="kw">None</span>) -> <span class="type">dict</span>[<span class="type">str</span>, Any]:
+    <span class="str">"""Safely parse tool call arguments emitted by small local models."""</span>
+    <span class="kw">if not</span> raw:
+        <span class="kw">return</span> {}
+    <span class="kw">try</span>:
+        parsed = json.loads(raw)
+        <span class="kw">return</span> parsed <span class="kw">if</span> isinstance(parsed, <span class="type">dict</span>) <span class="kw">else</span> {}
+    <span class="kw">except</span> json.<span class="type">JSONDecodeError</span>:
+        <span class="cmt"># Fallback: extract substring between first '{' and last '}'</span>
+        start, end = raw.find(<span class="str">"{"</span>), raw.rfind(<span class="str">"}"</span>)
+        <span class="kw">if</span> start != -<span class="num">1</span> <span class="kw">and</span> end > start:
+            <span class="kw">try</span>:
+                parsed = json.loads(raw[start : end + <span class="num">1</span>])
+                <span class="kw">return</span> parsed <span class="kw">if</span> isinstance(parsed, <span class="type">dict</span>) <span class="kw">else</span> {}
+            <span class="kw">except</span> json.<span class="type">JSONDecodeError</span>:
+                <span class="kw">return</span> {}
+        <span class="kw">return</span> {}</code></pre>
+        </div>
+
+        <div class="callout warning">
+          <div class="callout-title">Warning / Gotcha: Small Local Models &amp; Malformed JSON</div>
+          <p>
+            Frontier cloud models almost always return valid JSON for tool arguments. Smaller local 7B/8B models occasionally wrap JSON in markdown fences or add trailing commentary. Using <code>_safe_parse_json</code> prevents a single messy tool call from crashing your entire agent run — instead, it parses cleanly or falls back gracefully so the tool can return a helpful error observation.
+          </p>
+        </div>
+
+        <p>Inside <code>LLMProvider</code>, we wrap <code>AsyncOpenAI</code> so every LLM call is non-blocking under FastAPI's async event loop:</p>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span class="code-filename">src/llm/provider.py (excerpt) <span class="code-lang">python</span></span>
+          </div>
+          <pre><code><span class="kw">class</span> <span class="type">LLMProvider</span>:
+    <span class="kw">def</span> <span class="fn">__init__</span>(
+        <span class="kw">self</span>,
+        base_url: <span class="type">str</span>,
+        api_key: <span class="type">str</span>,
+        model: <span class="type">str</span>,
+        temperature: <span class="type">float</span> = <span class="num">0.2</span>,
+        max_tokens: <span class="type">int</span> = <span class="num">2048</span>,
+    ) -> <span class="kw">None</span>:
+        <span class="kw">self</span>.model = model
+        <span class="kw">self</span>.temperature = temperature
+        <span class="kw">self</span>.max_tokens = max_tokens
+        <span class="kw">self</span>.client = <span class="type">AsyncOpenAI</span>(base_url=base_url, api_key=api_key)
+
+    <span class="kw">async def</span> <span class="fn">chat</span>(
+        <span class="kw">self</span>,
+        messages: <span class="type">list</span>[<span class="type">dict</span>[<span class="type">str</span>, Any]],
+        tools: <span class="type">list</span>[<span class="type">dict</span>[<span class="type">str</span>, Any]] | <span class="kw">None</span> = <span class="kw">None</span>,
+    ) -> <span class="type">LLMResponse</span>:
+        kwargs: <span class="type">dict</span>[<span class="type">str</span>, Any] = {
+            <span class="str">"model"</span>: <span class="kw">self</span>.model,
+            <span class="str">"messages"</span>: messages,
+            <span class="str">"temperature"</span>: <span class="kw">self</span>.temperature,
+            <span class="str">"max_tokens"</span>: <span class="kw">self</span>.max_tokens,
+        }
+        <span class="kw">if</span> tools:
+            kwargs[<span class="str">"tools"</span>] = tools
+            kwargs[<span class="str">"tool_choice"</span>] = <span class="str">"auto"</span>
+
+        resp = <span class="kw">await</span> <span class="kw">self</span>.client.chat.completions.create(**kwargs)
+        choice = resp.choices[<span class="num">0</span>]
+        msg = choice.message
+
+        calls = [
+            <span class="type">ToolCall</span>(
+                id=tc.id,
+                name=tc.function.name,
+                arguments=_safe_parse_json(tc.function.arguments),
+                raw_arguments=tc.function.arguments <span class="kw">or</span> <span class="str">""</span>,
+            )
+            <span class="kw">for</span> tc <span class="kw">in</span> (msg.tool_calls <span class="kw">or</span> [])
+        ]
+        <span class="kw">return</span> <span class="type">LLMResponse</span>(
+            content=msg.content <span class="kw">or</span> <span class="str">""</span>,
+            tool_calls=calls,
+            finish_reason=choice.finish_reason,
+            model=resp.model <span class="kw">or</span> <span class="kw">self</span>.model,
+        )</code></pre>
+        </div>
+
+        <h2>Walkthrough: <code>src/memory/conversation.py</code></h2>
+        <p>
+          Right now we only need short-term conversation memory across turns in a browser session. Still, we define an abstract <code>BaseMemory</code> interface first so that adding persistent SQLite storage later (Chapter 06) won't require changing a single line inside <code>ResearchAgent</code>.
+        </p>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span class="code-filename">src/memory/conversation.py <span class="code-lang">python</span></span>
+          </div>
+          <pre><code><span class="kw">from</span> abc <span class="kw">import</span> <span class="type">ABC</span>, abstractmethod
+<span class="kw">from</span> typing <span class="kw">import</span> Any
+
+
+<span class="kw">class</span> <span class="type">BaseMemory</span>(<span class="type">ABC</span>):
+    <span class="str">"""Abstract interface for conversation history storage."""</span>
+
+    <span class="dec">@abstractmethod</span>
+    <span class="kw">def</span> <span class="fn">get_messages</span>(<span class="kw">self</span>, session_id: <span class="type">str</span>) -> <span class="type">list</span>[<span class="type">dict</span>[<span class="type">str</span>, Any]]: ...
+
+    <span class="dec">@abstractmethod</span>
+    <span class="kw">def</span> <span class="fn">append</span>(<span class="kw">self</span>, session_id: <span class="type">str</span>, message: <span class="type">dict</span>[<span class="type">str</span>, Any]) -> <span class="kw">None</span>: ...
+
+    <span class="dec">@abstractmethod</span>
+    <span class="kw">def</span> <span class="fn">clear</span>(<span class="kw">self</span>, session_id: <span class="type">str</span>) -> <span class="kw">None</span>: ...
+
+
+<span class="kw">class</span> <span class="type">InMemoryConversation</span>(<span class="type">BaseMemory</span>):
+    <span class="str">"""Short-term per-session message store kept in Python memory."""</span>
+
+    <span class="kw">def</span> <span class="fn">__init__</span>(<span class="kw">self</span>, max_messages: <span class="type">int</span> = <span class="num">40</span>) -> <span class="kw">None</span>:
+        <span class="kw">self</span>.max_messages = max_messages
+        <span class="kw">self</span>._store: <span class="type">dict</span>[<span class="type">str</span>, <span class="type">list</span>[<span class="type">dict</span>[<span class="type">str</span>, Any]]] = {}
+
+    <span class="kw">def</span> <span class="fn">get_messages</span>(<span class="kw">self</span>, session_id: <span class="type">str</span>) -> <span class="type">list</span>[<span class="type">dict</span>[<span class="type">str</span>, Any]]:
+        <span class="kw">return</span> <span class="type">list</span>(<span class="kw">self</span>._store.get(session_id, []))
+
+    <span class="kw">def</span> <span class="fn">append</span>(<span class="kw">self</span>, session_id: <span class="type">str</span>, message: <span class="type">dict</span>[<span class="type">str</span>, Any]) -> <span class="kw">None</span>:
+        history = <span class="kw">self</span>._store.setdefault(session_id, [])
+        history.append(message)
+        <span class="kw">if</span> len(history) > <span class="kw">self</span>.max_messages:
+            <span class="kw">self</span>._store[session_id] = history[-<span class="kw">self</span>.max_messages :]
+
+    <span class="kw">def</span> <span class="fn">clear</span>(<span class="kw">self</span>, session_id: <span class="type">str</span>) -> <span class="kw">None</span>:
+        <span class="kw">self</span>._store.pop(session_id, <span class="kw">None</span>)</code></pre>
+        </div>
+
+        <div class="callout why-choice">
+          <div class="callout-title">Why This Choice? Bounded Context Window</div>
+          <p>
+            Local models have smaller context windows than frontier cloud models (often 8k–32k tokens) and slow down as prompt length grows. Keeping <code>max_messages</code> bounded in <code>InMemoryConversation</code> prevents runaway memory usage and keeps local inference snappy.
+          </p>
+        </div>
+
+        <section class="quiz-section" aria-label="Chapter 02 Quiz">
+          <div class="quiz-header">
+            <h2>Check Your Understanding</h2>
+            <span class="quiz-score">Score: 0 / 3</span>
+          </div>
+
+          <div class="quiz-card" data-quiz="ch02-q1" data-answer="a" data-explanation="LM Studio, Ollama, OpenAI, and Gemini all expose OpenAI-compatible /v1/chat/completions endpoints, so changing LLM_BASE_URL, LLM_API_KEY, and LLM_MODEL switches providers with zero code changes.">
+            <p class="quiz-question">1. What makes it possible to switch between LM Studio, Ollama, OpenAI, and Gemini with only <code>.env</code> changes?</p>
+            <div class="quiz-options">
+              <button class="quiz-option" type="button" data-option="a"><span class="quiz-option-key">a</span><span>They all support the OpenAI-compatible Chat Completions API format used by <code>AsyncOpenAI</code>.</span></button>
+              <button class="quiz-option" type="button" data-option="b"><span class="quiz-option-key">b</span><span>LM Studio proxies all requests through OpenAI's cloud servers automatically.</span></button>
+              <button class="quiz-option" type="button" data-option="c"><span class="quiz-option-key">c</span><span>Every LLM shares identical neural network weights on disk.</span></button>
+            </div>
+            <div class="quiz-feedback"></div>
+          </div>
+
+          <div class="quiz-card" data-quiz="ch02-q2" data-answer="c" data-explanation="Smaller local models sometimes return slightly malformed JSON or wrap JSON in extra text. _safe_parse_json extracts valid JSON objects or safely returns {} instead of raising an unhandled JSONDecodeError.">
+            <p class="quiz-question">2. Why does <code>src/llm/provider.py</code> include safe JSON argument parsing for tool calls?</p>
+            <div class="quiz-options">
+              <button class="quiz-option" type="button" data-option="a"><span class="quiz-option-key">a</span><span>To encrypt API keys before sending them over HTTP.</span></button>
+              <button class="quiz-option" type="button" data-option="b"><span class="quiz-option-key">b</span><span>Because Python's <code>json.loads</code> cannot parse dictionaries.</span></button>
+              <button class="quiz-option" type="button" data-option="c"><span class="quiz-option-key">c</span><span>To prevent small local models' imperfect JSON formatting from crashing the agent loop.</span></button>
+            </div>
+            <div class="quiz-feedback"></div>
+          </div>
+
+          <div class="quiz-card" data-quiz="ch02-q3" data-answer="b" data-explanation="Defining the BaseMemory ABC decouples storage from agent logic so you can swap InMemoryConversation for a SQLite-backed implementation later without editing ResearchAgent.">
+            <p class="quiz-question">3. What is the main benefit of defining the <code>BaseMemory</code> abstract base class?</p>
+            <div class="quiz-options">
+              <button class="quiz-option" type="button" data-option="a"><span class="quiz-option-key">a</span><span>It automatically saves messages to disk as JSON files.</span></button>
+              <button class="quiz-option" type="button" data-option="b"><span class="quiz-option-key">b</span><span>It lets you swap in persistent storage (like SQLite) later without modifying the agent loop.</span></button>
+              <button class="quiz-option" type="button" data-option="c"><span class="quiz-option-key">c</span><span>It doubles the GPU speed of LM Studio.</span></button>
+            </div>
+            <div class="quiz-feedback"></div>
+          </div>
+        </section>
+
+        <div class="completion-bar">
+          <label class="completion-label">
+            <input type="checkbox" data-complete-chapter="02" />
+            <span>Mark Chapter 02 complete</span>
+          </label>
+          <span class="completion-hint">Saved automatically in your browser</span>
+        </div>
+
+        <nav class="chapter-nav" aria-label="Chapter pagination">
+          <a class="chapter-nav-card" href="01-foundations.html">
+            <span class="chapter-nav-dir">← Previous</span>
+            <span class="chapter-nav-title">Chapter 01: Agent Foundations &amp; Config</span>
+          </a>
+          <a class="chapter-nav-card next" href="03-tools-and-schemas.html">
+            <span class="chapter-nav-dir">Next →</span>
+            <span class="chapter-nav-title">Chapter 03: Tools &amp; JSON Schemas</span>
+          </a>
+        </nav>
+
+        <footer class="page-footer">
+          <span>AI Agent Builder · Chapter 02</span>
+          <a href="/">Open Chat UI →</a>
+        </footer>
+      </div>
+    </main>
+  </div>
+
+  <script src="../assets/app.js"></script>
+</body>
+</html>

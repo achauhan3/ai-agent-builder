@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chapter 04: Agent Loop &amp; Guardrails — AI Agent Builder</title>
+  <link rel="stylesheet" href="../assets/style.css" />
+</head>
+<body>
+  <header class="mobile-header">
+    <div class="mobile-header-left">
+      <button class="icon-btn" type="button" data-sidebar-toggle aria-label="Toggle navigation" aria-expanded="false">☰</button>
+      <a class="mobile-brand" href="../index.html">AI Agent Builder</a>
+    </div>
+    <button class="theme-toggle" type="button" data-theme-toggle aria-label="Switch theme">
+      <span class="theme-icon">☾</span>
+      <span class="theme-label">Dark</span>
+    </button>
+  </header>
+
+  <div class="sidebar-backdrop"></div>
+
+  <div class="layout">
+    <aside class="sidebar" aria-label="Course navigation">
+      <div class="sidebar-header">
+        <a class="brand" href="../index.html">
+          <span class="brand-icon">A</span>
+          <span>
+            AI Agent Builder
+            <span class="brand-sub">Capstone Learning Portal</span>
+          </span>
+        </a>
+      </div>
+
+      <div class="sidebar-progress">
+        <div class="progress-header">
+          <span>Course Progress</span>
+          <span class="progress-count" data-progress-count>0 / 6</span>
+        </div>
+        <div class="progress-track">
+          <div class="progress-fill" data-progress-fill></div>
+        </div>
+      </div>
+
+      <nav class="sidebar-nav">
+        <div class="nav-label">Start Here</div>
+        <a class="nav-link" href="../index.html">
+          <span class="nav-num">⌂</span>
+          <span class="nav-title">Overview &amp; Setup</span>
+        </a>
+
+        <div class="nav-label">Chapters</div>
+        <a class="nav-link" href="01-foundations.html" data-chapter="01">
+          <span class="nav-num">01</span>
+          <span class="nav-title">Agent Foundations &amp; Config</span>
+        </a>
+        <a class="nav-link" href="02-llm-provider.html" data-chapter="02">
+          <span class="nav-num">02</span>
+          <span class="nav-title">Multi-Model LLM &amp; Memory</span>
+        </a>
+        <a class="nav-link" href="03-tools-and-schemas.html" data-chapter="03">
+          <span class="nav-num">03</span>
+          <span class="nav-title">Tools &amp; JSON Schemas</span>
+        </a>
+        <a class="nav-link active" href="04-agent-loop-and-guardrails.html" data-chapter="04">
+          <span class="nav-num">04</span>
+          <span class="nav-title">Agent Loop &amp; Guardrails</span>
+        </a>
+        <a class="nav-link" href="05-web-ui-and-streaming.html" data-chapter="05">
+          <span class="nav-num">05</span>
+          <span class="nav-title">Web UI &amp; SSE Streaming</span>
+        </a>
+        <a class="nav-link" href="06-testing-and-next-steps.html" data-chapter="06">
+          <span class="nav-num">06</span>
+          <span class="nav-title">Testing &amp; Next Steps</span>
+        </a>
+      </nav>
+
+      <div class="sidebar-footer">
+        <a class="sidebar-chat-link" href="/">← Chat UI</a>
+        <button class="theme-toggle" type="button" data-theme-toggle aria-label="Switch theme">
+          <span class="theme-icon">☾</span>
+          <span class="theme-label">Dark</span>
+        </button>
+      </div>
+    </aside>
+
+    <main class="main">
+      <div class="content">
+        <div class="breadcrumb">
+          <a href="../index.html">Portal</a>
+          <span>/</span>
+          <span>Chapter 04</span>
+        </div>
+
+        <span class="chapter-badge">Chapter 04 · Core Engine</span>
+        <h1>Building the Agent Loop &amp; Guardrails</h1>
+        <p class="lead">
+          Here is the heart of the entire project — written in plain, readable Python with zero magic framework abstractions. You'll wire up structured observability events, step caps, async tool timeouts, error recovery, and graceful fallback summaries.
+        </p>
+
+        <div class="meta-pills">
+          <span class="meta-pill">⏱ ~15 min read</span>
+          <span class="meta-pill">📁 <code>src/agent/events.py</code></span>
+          <span class="meta-pill">📁 <code>src/agent/loop.py</code></span>
+        </div>
+
+        <h2>Why Build the Loop From Scratch First?</h2>
+        <p>
+          High-level frameworks like LangGraph, PydanticAI, and CrewAI are genuinely useful in larger projects — we compare them in Chapter 06. But learning them <em>first</em> hides the 60 lines of logic that actually make an agent work: appending tool messages with matching <code>tool_call_id</code>s, bounding retries, catching timeouts, and emitting trace events.
+        </p>
+
+        <div class="diagram-card">
+          <svg viewBox="0 0 760 280" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="State machine diagram of ResearchAgent loop with guardrails">
+            <defs>
+              <marker id="sm-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#4f46e5"/>
+              </marker>
+              <marker id="sm-warn" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#d97706"/>
+              </marker>
+              <marker id="sm-ok" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#059669"/>
+              </marker>
+            </defs>
+
+            <!-- Start -->
+            <circle cx="52" cy="100" r="20" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="2"/>
+            <text x="52" y="104" text-anchor="middle" font-size="10" font-weight="700" fill="var(--accent)">START</text>
+
+            <!-- Step check -->
+            <rect x="112" y="66" width="142" height="68" rx="10" fill="var(--surface-elevated)" stroke="var(--accent)" stroke-width="1.8"/>
+            <text x="183" y="94" text-anchor="middle" font-size="12" font-weight="700" fill="var(--text)">LLM Reasoning</text>
+            <text x="183" y="112" text-anchor="middle" font-size="10" fill="var(--text-muted)">step 1..max_steps</text>
+            <text x="183" y="125" text-anchor="middle" font-size="9.5" fill="var(--accent)">emit thinking event</text>
+
+            <!-- Decision -->
+            <polygon points="355,54 435,100 355,146 275,100" fill="var(--violet-soft)" stroke="#7c3aed" stroke-width="1.8"/>
+            <text x="355" y="97" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--text)">tool_calls</text>
+            <text x="355" y="111" text-anchor="middle" font-size="10" fill="var(--text-muted)">present?</text>
+
+            <!-- Tool Execution -->
+            <rect x="495" y="60" width="195" height="80" rx="10" fill="var(--surface-elevated)" stroke="#059669" stroke-width="1.8"/>
+            <text x="592" y="88" text-anchor="middle" font-size="12" font-weight="700" fill="#059669">Execute Tool Call(s)</text>
+            <text x="592" y="106" text-anchor="middle" font-size="10" fill="var(--text-secondary)">asyncio.wait_for(timeout)</text>
+            <text x="592" y="122" text-anchor="middle" font-size="9.5" fill="var(--text-muted)">catch Timeout / Exception → error obs</text>
+
+            <!-- Final Answer -->
+            <rect x="275" y="196" width="160" height="62" rx="10" fill="var(--success-soft)" stroke="#059669" stroke-width="2"/>
+            <text x="355" y="223" text-anchor="middle" font-size="12" font-weight="700" fill="#059669">Final Answer</text>
+            <text x="355" y="241" text-anchor="middle" font-size="10" fill="var(--text-secondary)">save memory &amp; emit final</text>
+
+            <!-- Fallback Summary -->
+            <rect x="102" y="196" width="142" height="62" rx="10" fill="var(--warning-soft)" stroke="#d97706" stroke-width="1.8"/>
+            <text x="173" y="221" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--warning)">Max Steps Hit</text>
+            <text x="173" y="239" text-anchor="middle" font-size="9.5" fill="var(--text-secondary)">tools=None → summarize</text>
+
+            <!-- Arrows -->
+            <line x1="72" y1="100" x2="110" y2="100" stroke="#4f46e5" stroke-width="2" marker-end="url(#sm-arrow)"/>
+            <line x1="254" y1="100" x2="273" y2="100" stroke="#4f46e5" stroke-width="2" marker-end="url(#sm-arrow)"/>
+            <line x1="435" y1="100" x2="493" y2="100" stroke="#059669" stroke-width="2" marker-end="url(#sm-ok)"/>
+            <text x="464" y="92" text-anchor="middle" font-size="10" font-weight="700" fill="#059669">Yes</text>
+
+            <!-- No -> Final Answer -->
+            <line x1="355" y1="146" x2="355" y2="194" stroke="#059669" stroke-width="2" marker-end="url(#sm-ok)"/>
+            <text x="370" y="174" font-size="10" font-weight="700" fill="#059669">No</text>
+
+            <!-- Loop back -->
+            <path d="M 592 60 L 592 24 L 183 24 L 183 64" fill="none" stroke="#4f46e5" stroke-width="1.8" stroke-dasharray="5 4" marker-end="url(#sm-arrow)"/>
+            <text x="387" y="18" text-anchor="middle" font-size="10" fill="var(--text-muted)">Append role: "tool" observation &amp; continue loop</text>
+
+            <!-- Max steps hit -->
+            <line x1="173" y1="134" x2="173" y2="194" stroke="#d97706" stroke-width="1.8" stroke-dasharray="4 3" marker-end="url(#sm-warn)"/>
+            <text x="132" y="170" font-size="9.5" fill="var(--warning)">limit reached</text>
+
+            <!-- Fallback -> Final -->
+            <line x1="244" y1="227" x2="273" y2="227" stroke="#059669" stroke-width="1.8" marker-end="url(#sm-ok)"/>
+          </svg>
+          <div class="diagram-caption">Figure 4.1 — State machine of <code>ResearchAgent</code>. Every failure mode (timeout, bad tool name, max steps hit) transitions cleanly instead of hanging or crashing.</div>
+        </div>
+
+        <h2>Structured Events: <code>src/agent/events.py</code></h2>
+        <p>
+          To keep our core loop completely independent from FastAPI and the browser UI, <code>ResearchAgent</code> yields structured <code>AgentEvent</code> objects using Python's <code>AsyncIterator</code>. Any consumer — a web server, a CLI spinner, or a future evaluation suite — can read the exact same stream.
+        </p>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span class="code-filename">src/agent/events.py <span class="code-lang">python</span></span>
+          </div>
+          <pre><code><span class="kw">import</span> json
+<span class="kw">from</span> dataclasses <span class="kw">import</span> asdict, dataclass, field
+<span class="kw">from</span> typing <span class="kw">import</span> Any
+
+
+<span class="dec">@dataclass</span>
+<span class="kw">class</span> <span class="type">AgentEvent</span>:
+    <span class="str">"""Structured trace event emitted at each step of the agent loop."""</span>
+
+    <span class="type">type</span>: <span class="type">str</span>  <span class="cmt"># status | thinking | tool_call | tool_result | final | error</span>
+    step: <span class="type">int</span> = <span class="num">0</span>
+    message: <span class="type">str</span> = <span class="str">""</span>
+    data: <span class="type">dict</span>[<span class="type">str</span>, Any] = field(default_factory=<span class="type">dict</span>)
+
+    <span class="kw">def</span> <span class="fn">to_sse</span>(<span class="kw">self</span>) -> <span class="type">str</span>:
+        payload = json.dumps(asdict(<span class="kw">self</span>), ensure_ascii=<span class="kw">False</span>)
+        <span class="kw">return</span> f<span class="str">"event: {self.type}\ndata: {payload}\n\n"</span></code></pre>
+        </div>
+
+        <div class="callout mental-model">
+          <div class="callout-title">Mental Model: SSE Wire Format</div>
+          <p>
+            Server-Sent Events are remarkably simple plain text: an optional <code>event: &lt;name&gt;\n</code> line, a <code>data: &lt;json&gt;\n</code> line, and a blank line (<code>\n\n</code>) marking the end of the event. That's all <code>to_sse()</code> produces!
+          </p>
+        </div>
+
+        <h2>Walkthrough: <code>src/agent/loop.py</code></h2>
+        <p>
+          Inside <code>ResearchAgent</code>, four guardrails turn a toy loop into a reliable research assistant:
+        </p>
+        <ul>
+          <li><strong>Step Cap (<code>max_steps</code>):</strong> Guarantees the loop always terminates, even if a small local model gets stuck calling the same search query repeatedly.</li>
+          <li><strong>Per-Tool Timeout (<code>asyncio.wait_for</code>):</strong> Prevents a hung web server from stalling your chat session forever.</li>
+          <li><strong>Error Recovery as Observations:</strong> If a tool times out or raises an exception, we catch it and return the error string as a <code>role: "tool"</code> observation so the LLM can adjust (e.g., try a different URL).</li>
+          <li><strong>Graceful Fallback Summary:</strong> If <code>max_steps</code> is exhausted before a final answer arrives, we make one last LLM call with <code>tools=None</code> asking it to synthesize the best cited summary from the evidence gathered so far.</li>
+        </ul>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span class="code-filename">src/agent/loop.py (excerpt) <span class="code-lang">python</span></span>
+          </div>
+          <pre><code><span class="kw">async def</span> <span class="fn">run_stream</span>(
+    <span class="kw">self</span>, session_id: <span class="type">str</span>, user_message: <span class="type">str</span>
+) -> <span class="type">AsyncIterator</span>[<span class="type">AgentEvent</span>]:
+    messages = [
+        {<span class="str">"role"</span>: <span class="str">"system"</span>, <span class="str">"content"</span>: SYSTEM_PROMPT},
+        *<span class="kw">self</span>.memory.get_messages(session_id),
+        {<span class="str">"role"</span>: <span class="str">"user"</span>, <span class="str">"content"</span>: user_message},
+    ]
+    tool_schemas = <span class="kw">self</span>.registry.schemas()
+
+    <span class="kw">for</span> step <span class="kw">in</span> range(<span class="num">1</span>, <span class="kw">self</span>.max_steps + <span class="num">1</span>):
+        <span class="kw">yield</span> <span class="type">AgentEvent</span>(type=<span class="str">"status"</span>, step=step, message=f<span class="str">"Thinking (step {step}/{self.max_steps})..."</span>)
+        response = <span class="kw">await</span> <span class="kw">self</span>.llm.chat(messages=messages, tools=tool_schemas)
+
+        <span class="kw">if not</span> response.tool_calls:
+            final_text = response.content.strip()
+            <span class="kw">self</span>.memory.append(session_id, {<span class="str">"role"</span>: <span class="str">"user"</span>, <span class="str">"content"</span>: user_message})
+            <span class="kw">self</span>.memory.append(session_id, {<span class="str">"role"</span>: <span class="str">"assistant"</span>, <span class="str">"content"</span>: final_text})
+            <span class="kw">yield</span> <span class="type">AgentEvent</span>(type=<span class="str">"final"</span>, step=step, message=final_text, data={<span class="str">"model"</span>: response.model})
+            <span class="kw">return</span>
+
+        <span class="cmt"># Record assistant's tool call request</span>
+        messages.append({<span class="str">"role"</span>: <span class="str">"assistant"</span>, <span class="str">"content"</span>: response.content, <span class="str">"tool_calls"</span>: ...})
+
+        <span class="kw">for</span> call <span class="kw">in</span> response.tool_calls:
+            <span class="kw">yield</span> <span class="type">AgentEvent</span>(type=<span class="str">"tool_call"</span>, step=step, message=call.name, data={<span class="str">"args"</span>: call.arguments})
+            t0 = time.perf_counter()
+            <span class="kw">try</span>:
+                output = <span class="kw">await</span> asyncio.wait_for(
+                    <span class="kw">self</span>.registry.execute(call.name, call.arguments),
+                    timeout=<span class="kw">self</span>.tool_timeout_seconds,
+                )
+            <span class="kw">except</span> asyncio.<span class="type">TimeoutError</span>:
+                output = f<span class="str">"Error: tool '{call.name}' timed out after {self.tool_timeout_seconds}s."</span>
+            <span class="kw">except</span> <span class="type">Exception</span> <span class="kw">as</span> exc:
+                output = f<span class="str">"Error executing '{call.name}': {exc}"</span>
+
+            elapsed_ms = <span class="type">int</span>((time.perf_counter() - t0) * <span class="num">1000</span>)
+            <span class="kw">yield</span> <span class="type">AgentEvent</span>(
+                type=<span class="str">"tool_result"</span>,
+                step=step,
+                message=call.name,
+                data={<span class="str">"duration_ms"</span>: elapsed_ms, <span class="str">"preview"</span>: output[:<span class="num">400</span>]},
+            )
+            messages.append({<span class="str">"role"</span>: <span class="str">"tool"</span>, <span class="str">"tool_call_id"</span>: call.id, <span class="str">"content"</span>: output})
+
+    <span class="cmt"># Graceful fallback summary when max_steps is reached</span>
+    messages.append({<span class="str">"role"</span>: <span class="str">"user"</span>, <span class="str">"content"</span>: <span class="str">"Summarize your findings so far with Markdown citations."</span>})
+    fallback = <span class="kw">await</span> <span class="kw">self</span>.llm.chat(messages=messages, tools=<span class="kw">None</span>)
+    <span class="kw">yield</span> <span class="type">AgentEvent</span>(type=<span class="str">"final"</span>, step=<span class="kw">self</span>.max_steps, message=fallback.content.strip())</code></pre>
+        </div>
+
+        <div class="callout why-choice">
+          <div class="callout-title">Why This Choice? Citation Prompting in <code>SYSTEM_PROMPT</code></div>
+          <p>
+            Our system prompt explicitly instructs the model to ground claims in tool outputs and include clickable Markdown links (<code>[Source Title](https://...)</code>). Because every <code>search_web</code> result includes a title and URL, the final response reads like a crisp mini research brief instead of an unverifiable summary.
+          </p>
+        </div>
+
+        <section class="quiz-section" aria-label="Chapter 04 Quiz">
+          <div class="quiz-header">
+            <h2>Check Your Understanding</h2>
+            <span class="quiz-score">Score: 0 / 3</span>
+          </div>
+
+          <div class="quiz-card" data-quiz="ch04-q1" data-answer="c" data-explanation="Returning the error string as a role: 'tool' message keeps the conversation protocol valid and lets the LLM recover — for example, by searching again or trying another URL.">
+            <p class="quiz-question">1. What happens in <code>ResearchAgent</code> if a tool times out via <code>asyncio.wait_for</code>?</p>
+            <div class="quiz-options">
+              <button class="quiz-option" type="button" data-option="a"><span class="quiz-option-key">a</span><span>The FastAPI server crashes with an unhandled exception.</span></button>
+              <button class="quiz-option" type="button" data-option="b"><span class="quiz-option-key">b</span><span>The loop retries the exact same call infinitely until it succeeds.</span></button>
+              <button class="quiz-option" type="button" data-option="c"><span class="quiz-option-key">c</span><span>It catches <code>TimeoutError</code> and sends an error observation back to the LLM so it can adapt.</span></button>
+            </div>
+            <div class="quiz-feedback"></div>
+          </div>
+
+          <div class="quiz-card" data-quiz="ch04-q2" data-answer="a" data-explanation="When max_steps is reached, ResearchAgent makes one final LLM call with tools=None to force a synthesized answer from the gathered observations.">
+            <p class="quiz-question">2. Why does the graceful fallback summary call pass <code>tools=None</code>?</p>
+            <div class="quiz-options">
+              <button class="quiz-option" type="button" data-option="a"><span class="quiz-option-key">a</span><span>To ensure the model produces a final summary immediately instead of emitting another tool call.</span></button>
+              <button class="quiz-option" type="button" data-option="b"><span class="quiz-option-key">b</span><span>Because <code>AsyncOpenAI</code> deletes the tool registry after 6 steps.</span></button>
+              <button class="quiz-option" type="button" data-option="c"><span class="quiz-option-key">c</span><span>To clear the user's browser history.</span></button>
+            </div>
+            <div class="quiz-feedback"></div>
+          </div>
+
+          <div class="quiz-card" data-quiz="ch04-q3" data-answer="b" data-explanation="AgentEvent decouples the agent loop from any specific transport. Calling event.to_sse() formats each event into standard Server-Sent Event plain text.">
+            <p class="quiz-question">3. What does <code>AgentEvent.to_sse()</code> produce?</p>
+            <div class="quiz-options">
+              <button class="quiz-option" type="button" data-option="a"><span class="quiz-option-key">a</span><span>A binary WebSocket frame compressed with gzip.</span></button>
+              <button class="quiz-option" type="button" data-option="b"><span class="quiz-option-key">b</span><span>Plain-text <code>event: ...\ndata: {...}\n\n</code> formatted for Server-Sent Events streaming.</span></button>
+              <button class="quiz-option" type="button" data-option="c"><span class="quiz-option-key">c</span><span>A SQLite INSERT statement for trace storage.</span></button>
+            </div>
+            <div class="quiz-feedback"></div>
+          </div>
+        </section>
+
+        <div class="completion-bar">
+          <label class="completion-label">
+            <input type="checkbox" data-complete-chapter="04" />
+            <span>Mark Chapter 04 complete</span>
+          </label>
+          <span class="completion-hint">Saved automatically in your browser</span>
+        </div>
+
+        <nav class="chapter-nav" aria-label="Chapter pagination">
+          <a class="chapter-nav-card" href="03-tools-and-schemas.html">
+            <span class="chapter-nav-dir">← Previous</span>
+            <span class="chapter-nav-title">Chapter 03: Tools &amp; JSON Schemas</span>
+          </a>
+          <a class="chapter-nav-card next" href="05-web-ui-and-streaming.html">
+            <span class="chapter-nav-dir">Next →</span>
+            <span class="chapter-nav-title">Chapter 05: Web UI &amp; SSE Streaming</span>
+          </a>
+        </nav>
+
+        <footer class="page-footer">
+          <span>AI Agent Builder · Chapter 04</span>
+          <a href="/">Open Chat UI →</a>
+        </footer>
+      </div>
+    </main>
+  </div>
+
+  <script src="../assets/app.js"></script>
+</body>
+</html>
