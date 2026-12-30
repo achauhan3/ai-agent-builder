@@ -9,7 +9,12 @@ from unittest.mock import AsyncMock
 import pytest
 
 from src.agent.events import AgentEvent
-from src.agent.multi_agent import MultiAgentOrchestrator
+from src.agent.multi_agent import (
+    MultiAgentOrchestrator,
+    _compact_tool_result,
+    _optimize_findings_for_writer,
+    _optimize_plan,
+)
 from src.config import Settings
 from src.engines.base import ScratchEngine
 from src.engines.factory import create_engine, list_available_engines
@@ -123,6 +128,88 @@ class TestMultiAgentOrchestrator:
                 "content": "## RAG Summary\n\nSee [RAG Guide](https://example.com/rag).",
             },
         ]
+
+    async def test_planner_retries_and_succeeds_emitting_thinking(self) -> None:
+        provider = _make_provider(
+            side_effect=[
+                RuntimeError("LM Studio temporary error"),
+                LLMResponse(content="1. Search topic", model="mock-model"),
+                LLMResponse(content="- Key finding", model="mock-model"),
+                LLMResponse(content="Final answer", model="mock-model"),
+            ]
+        )
+        orchestrator = MultiAgentOrchestrator(
+            provider=provider,
+            registry=ToolRegistry(),
+            settings=_make_settings(),
+            max_stage_retries=2,
+            retry_delay_seconds=0.0,
+        )
+
+        events = await _collect_events(orchestrator, "What is LangGraph?")
+
+        assert all(e.type != "error" for e in events)
+        retry_events = [e for e in events if e.type == "thinking" and e.data.get("retry")]
+        assert len(retry_events) == 1
+        assert retry_events[0].data["agent"] == "planner"
+        assert retry_events[0].data["retry"] == 1
+        assert retry_events[0].data["max_retries"] == 2
+        assert events[-2].type == "final_answer"
+        assert events[-2].data["content"] == "Final answer"
+        assert events[-1].data["status"] == "completed"
+
+    async def test_stage_error_after_two_retries_max(self) -> None:
+        provider = _make_provider(
+            side_effect=[
+                RuntimeError("fail 1"),
+                RuntimeError("fail 2"),
+                RuntimeError("fail 3"),
+            ]
+        )
+        orchestrator = MultiAgentOrchestrator(
+            provider=provider,
+            registry=ToolRegistry(),
+            settings=_make_settings(),
+            max_stage_retries=2,
+            retry_delay_seconds=0.0,
+        )
+
+        events = await _collect_events(orchestrator, "Trigger error")
+
+        assert provider.chat.await_count == 3
+        retry_events = [e for e in events if e.type == "thinking" and e.data.get("retry")]
+        assert [e.data["retry"] for e in retry_events] == [1, 2]
+        assert events[-2].type == "error"
+        assert "after 2 retries" in events[-2].data["message"]
+        assert events[-1].type == "done"
+        assert events[-1].data["status"] == "error"
+
+    def test_handoff_optimization_helpers(self) -> None:
+        plan = _optimize_plan("```markdown\n1. First step\n\n\n2.   Second step\n```")
+        assert plan == "1. First step\n2. Second step"
+
+        search_json = json.dumps(
+            {
+                "query": "ai agents",
+                "results": [
+                    {
+                        "title": "Guide",
+                        "url": "https://example.com/guide",
+                        "snippet": "Clear intro to AI agents.",
+                    }
+                ],
+            }
+        )
+        compacted = _compact_tool_result("web_search", search_json)
+        assert "- Guide (https://example.com/guide): Clear intro to AI agents." in compacted
+
+        findings = _optimize_findings_for_writer(
+            "Concise summary bullet.",
+            ["[web_search]\n" + compacted, "[web_search]\n" + compacted, "X" * 500],
+            max_chars=250,
+        )
+        assert findings.startswith("Researcher summary:\nConcise summary bullet.")
+        assert len(findings) <= 250
 
 
 class TestLangGraphEngine:

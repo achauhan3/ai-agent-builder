@@ -674,11 +674,17 @@
       return `<span class="agent-role-badge ${roleClass}">${escapeHtml(label)}</span>`;
     }
 
-    function addThinking(step, message, agentName = null) {
+    function addThinking(step, message, agentName = null, retryMeta = null) {
       updateStep(step);
-      statusLabel.textContent = agentName
-        ? `Agent trace · ${agentName} thinking…`
-        : "Agent trace · Thinking…";
+      if (retryMeta && retryMeta.retry) {
+        statusLabel.textContent = agentName
+          ? `Agent trace · ${agentName} processing (retry ${retryMeta.retry}/${retryMeta.maxRetries || 2})…`
+          : `Agent trace · Processing (retry ${retryMeta.retry}/${retryMeta.maxRetries || 2})…`;
+      } else {
+        statusLabel.textContent = agentName
+          ? `Agent trace · ${agentName} thinking…`
+          : "Agent trace · Thinking…";
+      }
 
       const item = document.createElement("div");
       item.className = "trace-item trace-thinking";
@@ -1021,7 +1027,14 @@
 
         switch (eventType) {
           case "thinking":
-            turn.addThinking(step, payload.message || "Thinking…", payload.agent || null);
+            turn.addThinking(
+              step,
+              payload.message || "Thinking…",
+              payload.agent || null,
+              payload.retry
+                ? { retry: payload.retry, maxRetries: payload.max_retries }
+                : null
+            );
             break;
           case "tool_call":
             turn.addToolCall(step, payload);
