@@ -5,8 +5,11 @@ All notable changes to `ai-agent-builder` are recorded here in reverse chronolog
 ## [Unreleased]
 
 ### Added
-- Living documentation & context files: `CONTEXT.md`, `PROJECT_MAP.md`, `PLAN.md`, and `CHANGELOG.md`.
+- Living documentation & context files: `CONTEXT.md`, `PROJECT_MAP.md`, `PLAN.md`, and `CHANGELOG.md` (`c96fce4`).
 - Linked living context files from `README.md`.
+
+### Fixed
+- `start.bat`: removed unescaped parentheses inside `if/else` `echo` statements (which caused `... was unexpected at this time.` in Windows `cmd.exe`), switched `where python` check inside `else` block to `if not errorlevel 1`, and fixed browser auto-open quoting (removed bash-style `\"` escapes).
 
 ## [0.2.1] — One-Click Launchers (`76afc61`)
 
